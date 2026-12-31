@@ -9,7 +9,9 @@ import '../../data/db/database.dart';
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../codegen/codegen_dialog.dart';
 import '../import_export/export_dialog.dart';
+import '../runner/runner_page.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../workspace/workspace_actions.dart';
 import 'project_switcher.dart';
@@ -221,6 +223,12 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
     return switch (e) {
       _RequestEntry(:final row) => [
         RqMenuItem('Open in new tab', () => WorkspaceActions.open(ref, row, newTab: true), icon: Icons.open_in_new),
+        RqMenuItem(
+          row.favorite ? 'Remove from favourites' : 'Add to favourites',
+          () => WorkspaceActions.toggleFavorite(ref, row.id),
+          icon: row.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+          shortcut: '⇧⌘F',
+        ),
         RqMenuItem('Rename', () => setState(() => _editing = e.key), shortcut: 'F2', icon: Icons.edit_outlined),
         RqMenuItem(
           'Duplicate',
@@ -235,6 +243,11 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
         ),
         RqMenuItem('Tags…', () => WorkspaceActions.editTags(context, ref, row), icon: Icons.sell_outlined),
         RqMenuItem('Copy as cURL', () => WorkspaceActions.copyCurl(context, ref, row), icon: Icons.terminal),
+        RqMenuItem(
+          'Generate code…',
+          () => showCodegenDialog(context, ref.read(workspaceRepositoryProvider).hydrated(row)),
+          icon: Icons.code,
+        ),
         const RqMenuDivider(),
         RqMenuItem(
           'Delete',
@@ -254,6 +267,11 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
           final id = await WorkspaceActions.newFolder(context, ref, project, parentId: node.collection.id);
           if (id != null) setState(() => _collapsed.remove(node.collection.id));
         }, icon: Icons.create_new_folder_outlined),
+        RqMenuItem(
+          'Run folder…',
+          () => openRunner(context, folderId: node.collection.id),
+          icon: Icons.play_circle_outline,
+        ),
         RqMenuItem('Folder settings…', () => showFolderSettings(context, ref, node.collection), icon: Icons.tune),
         RqMenuItem(
           'Export…',
@@ -405,6 +423,35 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
     final tags = ref.watch(requestTagsProvider).value ?? const {};
     final filter = ref.watch(tagFilterProvider);
     final active = ref.watch(activeTabProvider);
+    final favouritesOpen = ref.watch(favouritesOpenProvider);
+    final reveal = ref.watch(revealFolderProvider);
+    if (reveal != null && tree.value != null) {
+      final folders = tree.value!.folders;
+      if (_findFolder(folders, reveal) != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          // Open every folder on the way down, then select the folder itself.
+          final byId = <String, String?>{};
+          void index(List<FolderNode> nodes, String? parent) {
+            for (final n in nodes) {
+              byId[n.collection.id] = parent;
+              index(n.folders, n.collection.id);
+            }
+          }
+
+          index(folders, null);
+          setState(() {
+            for (String? id = byId[reveal]; id != null; id = byId[id]) {
+              _collapsed.remove(id);
+            }
+            _collapsed.remove(reveal);
+            _selected = 'f:$reveal';
+          });
+          ref.read(revealFolderProvider.notifier).done();
+          _focus.requestFocus();
+        });
+      }
+    }
 
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(RqSpace.s, 0, RqSpace.s, RqSpace.xs),
@@ -477,6 +524,7 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
               method: row.method,
               depth: e.depth,
               tags: tags[row.id] ?? const [],
+              starred: row.favorite,
               selected: _selected == e.key || (_selected == null && active?.savedRequestId == row.id),
               editing: _editing == e.key,
               dimmed: _dragging == e.key,
@@ -537,6 +585,47 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: RqSpace.xs),
                   children: [
+                    if (filter.isEmpty && tree.allRequests.any((r) => r.favorite)) ...[
+                      Semantics(
+                        button: true,
+                        expanded: favouritesOpen,
+                        label: 'Favourites',
+                        child: InkWell(
+                          onTap: ref.read(favouritesOpenProvider.notifier).toggle,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(RqSpace.m, RqSpace.xs, RqSpace.m, RqSpace.xs),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  favouritesOpen ? Icons.expand_more : Icons.chevron_right,
+                                  size: 14,
+                                  color: c.faint,
+                                ),
+                                const SizedBox(width: RqSpace.xs),
+                                Icon(Icons.star_rounded, size: 12, color: c.warning),
+                                const SizedBox(width: RqSpace.xs),
+                                Text('FAVOURITES', style: t.label),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (favouritesOpen)
+                        for (final r in tree.allRequests.where((r) => r.favorite))
+                          RqTreeRow(
+                            key: ValueKey('fav:${r.id}'),
+                            label: r.name,
+                            method: r.method,
+                            selected: _selected == 'fav:${r.id}',
+                            onTap: () {
+                              _select('fav:${r.id}');
+                              WorkspaceActions.open(ref, r);
+                            },
+                            onContextMenu: (pos) =>
+                                showRqMenu(context, pos, _menuFor(_RequestEntry(r, 0, r.collectionId))),
+                          ),
+                      Divider(height: RqSpace.m, indent: RqSpace.m, endIndent: RqSpace.m, color: c.line),
+                    ],
                     for (final e in entries) rowFor(e),
                     if (filter.isNotEmpty && shown < total)
                       Padding(

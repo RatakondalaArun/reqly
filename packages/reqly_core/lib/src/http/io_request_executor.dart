@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../model/execution.dart';
 import '../model/http_method.dart';
+import '../model/proxy_settings.dart';
 import '../model/response.dart';
 import 'cookie_parser.dart';
 import 'request_executor.dart';
@@ -20,15 +21,23 @@ class IoRequestExecutor implements RequestExecutor {
 
   final String userAgent;
   final Directory? _tempDir;
-  final Map<bool, HttpClient> _clients = {};
+  final Map<String, HttpClient> _clients = {};
 
-  HttpClient _client(bool verifyTls, Duration connectTimeout) {
-    final client = _clients.putIfAbsent(verifyTls, () {
+  HttpClient _client(bool verifyTls, ProxyConfig proxy, Duration connectTimeout) {
+    final client = _clients.putIfAbsent('$verifyTls|${proxy.key}', () {
       final c = HttpClient()
         ..autoUncompress = false
         ..idleTimeout = const Duration(seconds: 15);
       c.userAgent = null;
       if (!verifyTls) c.badCertificateCallback = (cert, host, port) => true;
+      if (proxy is! NoProxy) c.findProxy = proxy.route;
+      if (proxy case ManualProxy(:final username?, :final password)) {
+        final creds = HttpClientBasicCredentials(username, password ?? '');
+        c.authenticateProxy = (host, port, scheme, realm) async {
+          c.addProxyCredentials(host, port, realm ?? '', creds);
+          return true;
+        };
+      }
       return c;
     });
     client.connectionTimeout = connectTimeout;
@@ -110,7 +119,7 @@ class IoRequestExecutor implements RequestExecutor {
     required bool Function() isDone,
   }) async {
     final settings = request.settings;
-    final client = _client(settings.verifyTls, settings.timeout);
+    final client = _client(settings.verifyTls, settings.proxy, settings.timeout);
     var method = request.method;
     var uri = request.uri;
     var body = request.body;
@@ -190,6 +199,7 @@ class IoRequestExecutor implements RequestExecutor {
         redirects: hops,
         finalUri: uri,
         method: method,
+        proxy: request.settings.proxy.via(uri),
       );
     }
   }

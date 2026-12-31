@@ -29,10 +29,14 @@ class RqTreeRow extends StatefulWidget {
     this.dropTarget = false,
     this.dimmed = false,
     this.focusNode,
+    this.starred = false,
   });
 
   final String label;
   final int depth;
+
+  /// Shows a small star after the label (favourites).
+  final bool starred;
   final String? method;
   final IconData? icon;
 
@@ -231,6 +235,11 @@ class _RqTreeRowState extends State<RqTreeRow> {
                     for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
                     if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
                     const Spacer(),
+                    if (widget.starred && !(widget.trailing != null && (_hover || widget.selected)))
+                      Padding(
+                        padding: const EdgeInsets.only(right: RqSpace.xs),
+                        child: Icon(Icons.star_rounded, size: 13, color: c.warning, semanticLabel: 'favourite'),
+                      ),
                     if (widget.trailing != null && (_hover || widget.selected)) widget.trailing!,
                   ],
                 ],
@@ -297,6 +306,8 @@ class RqDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: c.panel,
       insetPadding: const EdgeInsets.all(RqSpace.xxl),
+      // Material 3 caps dialogs at 560 wide; honour the requested width.
+      constraints: BoxConstraints(minWidth: 280, maxWidth: width),
       child: SizedBox(
         width: width,
         child: Column(

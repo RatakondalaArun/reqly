@@ -407,4 +407,61 @@ void main() {
     await tester.tap(find.text('Choose a file…'));
     expect(chose, 1);
   });
+
+  test('fuzzy search matches word starts and ranks them first', () {
+    final hits = <int>[];
+    expect(RqFuzzy.score('List invoices', 'li', hits), greaterThan(0));
+    expect(hits, isNotEmpty);
+    expect(RqFuzzy.score('List invoices', 'zz'), 0);
+    expect(RqFuzzy.score('Get user', 'gu'), greaterThan(RqFuzzy.score('Bugs', 'gu')));
+  });
+
+  test('hotkey labels follow the platform', () {
+    expect(rqHotkeyLabels('ctrl+alt+space', mac: true), ['⌃', '⌥', 'Space']);
+    expect(rqHotkeyLabels('meta+shift+r', mac: false), ['Win', 'Shift', 'R']);
+  });
+
+  testWidgets('diff view shows marks, line numbers and expandable folds', (tester) async {
+    int? expanded;
+    await tester.pumpWidget(
+      _app(
+        SizedBox(
+          height: 300,
+          child: RqDiffView(
+            rows: const [
+              RqDiffRow(RqDiffKind.fold, '0', foldCount: 4),
+              RqDiffRow(RqDiffKind.removed, '"name": "Ada"', oldNo: 5),
+              RqDiffRow(RqDiffKind.added, '"name": "Grace"', newNo: 5),
+              RqDiffRow(RqDiffKind.same, '}', oldNo: 6, newNo: 6),
+            ],
+            onExpand: (i) => expanded = i,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('−'), findsOneWidget);
+    expect(find.text('+'), findsOneWidget);
+    expect(find.text('"name": "Grace"'), findsOneWidget);
+    await tester.tap(find.text('⋯ 4 unchanged lines'));
+    expect(expanded, 0);
+  });
+
+  testWidgets('stat bar shows passed, failed and total', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        RqStatBar(
+          passed: 2,
+          failed: 1,
+          total: '214 ms',
+          note: 'Iteration 1 of 1',
+          progress: 1,
+          trailing: [RqButton(label: 'Copy JSON', onPressed: () {})],
+        ),
+      ),
+    );
+    expect(find.textContaining('passed'), findsOneWidget);
+    expect(find.textContaining('214 ms'), findsOneWidget);
+    expect(find.text('Copy JSON'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

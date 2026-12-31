@@ -49,7 +49,7 @@ class FakeExecutor implements RequestExecutor {
 
 Future<ProviderContainer> testContainer(
   AppDatabase db,
-  FakeExecutor executor, {
+  RequestExecutor executor, {
   List<StoredTab> restored = const [],
   SecretStore? secrets,
   List<Override> overrides = const [],

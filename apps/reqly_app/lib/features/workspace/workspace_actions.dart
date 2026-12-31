@@ -26,6 +26,23 @@ abstract final class WorkspaceActions {
   static void open(WidgetRef ref, Request row, {bool newTab = false}) =>
       ref.read(tabsProvider.notifier).openSaved(WorkspaceRepository.specOf(row), newTab: newTab);
 
+  /// Stars or unstars a saved request. Returns the new state.
+  static Future<bool> toggleFavorite(WidgetRef ref, String id) async {
+    final row = await _repo(ref).requestRow(id);
+    if (row == null) return false;
+    await _repo(ref).setFavorite(id, !row.favorite);
+    final spec = await _repo(ref).loadRequest(id);
+    if (spec != null) ref.read(tabsProvider.notifier).syncSaved(spec);
+    return !row.favorite;
+  }
+
+  /// Switches to [projectId] if needed and shows [folderId] in the tree.
+  static Future<void> revealFolder(WidgetRef ref, String projectId, String folderId) async {
+    if (ref.read(projectIdProvider) != projectId) await switchProject(ref, projectId);
+    ref.read(sidebarViewProvider.notifier).set(SidebarView.collections);
+    ref.read(revealFolderProvider.notifier).reveal(folderId);
+  }
+
   static Future<void> renameRequest(WidgetRef ref, String id, String name) async {
     await _repo(ref).renameRequest(id, name);
     final spec = await _repo(ref).loadRequest(id);

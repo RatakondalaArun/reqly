@@ -8,6 +8,7 @@ import 'package:reqly_core/reqly_core.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/tabs_controller.dart';
+import '../compare/compare_dialog.dart';
 
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
@@ -55,6 +56,8 @@ class ResponseView extends ConsumerWidget {
             key: ValueKey(response),
             response: response,
             warnings: tab.warnings,
+            kept: tab.responses.length,
+            onCompare: () => showCompareDialog(context, tabId),
           ),
         },
       },
@@ -167,10 +170,14 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _ResponseBody extends StatefulWidget {
-  const _ResponseBody({super.key, required this.response, required this.warnings});
+  const _ResponseBody({super.key, required this.response, required this.warnings, this.kept = 0, this.onCompare});
 
   final ResponseData response;
   final List<String> warnings;
+
+  /// Responses this tab keeps for Compare.
+  final int kept;
+  final VoidCallback? onCompare;
 
   @override
   State<_ResponseBody> createState() => _ResponseBodyState();
@@ -279,7 +286,24 @@ class _ResponseBodyState extends State<_ResponseBody> {
                 const SizedBox(width: RqSpace.l),
                 RqTag('${r.redirects.length} redirect${r.redirects.length == 1 ? '' : 's'}', color: c.info),
               ],
+              if (r.proxy case final via?) ...[
+                const SizedBox(width: RqSpace.l),
+                Tooltip(
+                  message: 'Sent through the proxy at $via',
+                  child: RqTag('via proxy $via', color: c.muted),
+                ),
+              ],
               const Spacer(),
+              RqButton(
+                label: 'Compare',
+                icon: Icons.compare_arrows,
+                size: RqButtonSize.compact,
+                variant: RqButtonVariant.ghost,
+                tooltip: widget.kept < 2
+                    ? 'Send again to compare with this response'
+                    : 'Compare the last ${widget.kept} responses',
+                onPressed: widget.kept < 2 ? null : widget.onCompare,
+              ),
               RqIconButton(
                 icon: Icons.copy,
                 tooltip: 'Copy body',

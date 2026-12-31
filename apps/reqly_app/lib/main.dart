@@ -9,6 +9,7 @@ import 'app.dart';
 import 'data/db/database.dart';
 import 'data/repositories/repositories.dart';
 import 'data/secrets/secret_store.dart';
+import 'data/settings/app_prefs.dart';
 import 'platform/native_titlebar.dart';
 import 'state/providers.dart';
 import 'state/tabs_controller.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
       ? storedProject
       : fallbackProject;
   final theme = ThemeModeController.parse(await SettingsRepository(db).get(ThemeModeController.settingKey));
+  final prefs = AppPrefs.parse(await SettingsRepository(db).get(AppPrefs.settingKey));
   final activeEnv = await SettingsRepository(db).get(ActiveEnvironmentController.settingKey(projectId));
 
   // Read secret values once, before tabs are restored, so restored tabs get
@@ -43,6 +45,7 @@ Future<void> main() async {
       databaseProvider.overrideWithValue(db),
       projectIdProvider.overrideWith(() => ActiveProjectController(projectId)),
       themeModeProvider.overrideWith(() => ThemeModeController(theme)),
+      prefsProvider.overrideWith(() => PrefsController(prefs)),
       secretStoreProvider.overrideWithValue(secrets),
       activeEnvironmentIdProvider.overrideWith(() => ActiveEnvironmentController({projectId: activeEnv})),
       tabsProvider.overrideWith(() => TabsController(restored)),

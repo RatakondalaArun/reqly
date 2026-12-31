@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 
+import '../chaining/extractor.dart';
 import '../util/ids.dart';
 import 'auth_config.dart';
 import 'http_method.dart';
@@ -36,6 +37,7 @@ class RequestSpec {
     this.extras = const {},
     this.tags = const [],
     this.favorite = false,
+    this.extractors = const [],
     DateTime? createdAt,
     DateTime? updatedAt,
   }) : id = id ?? newId(),
@@ -66,6 +68,7 @@ class RequestSpec {
       extras: json.obj('extras') ?? const <String, Object?>{},
       tags: json.strList('tags'),
       favorite: json.boolean('favorite') ?? false,
+      extractors: json.mapList('extractors').map(Extractor.fromJson).toList(),
       createdAt: time('createdAt'),
       updatedAt: time('updatedAt'),
     );
@@ -100,6 +103,9 @@ class RequestSpec {
   final Map<String, Object?> extras;
   final List<String> tags;
   final bool favorite;
+
+  /// Rules that copy values from the response into variables after a send.
+  final List<Extractor> extractors;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -133,6 +139,7 @@ class RequestSpec {
     Map<String, Object?>? extras,
     List<String>? tags,
     bool? favorite,
+    List<Extractor>? extractors,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => RequestSpec(
@@ -153,6 +160,7 @@ class RequestSpec {
     extras: extras ?? this.extras,
     tags: tags ?? this.tags,
     favorite: favorite ?? this.favorite,
+    extractors: extractors ?? this.extractors,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -177,6 +185,7 @@ class RequestSpec {
     if (extras.isNotEmpty) 'extras': extras,
     if (tags.isNotEmpty) 'tags': tags,
     'favorite': favorite,
+    if (extractors.isNotEmpty) 'extractors': [for (final e in extractors) e.toJson()],
     'createdAt': createdAt.millisecondsSinceEpoch,
     'updatedAt': updatedAt.millisecondsSinceEpoch,
   };

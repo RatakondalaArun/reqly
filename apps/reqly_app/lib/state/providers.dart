@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -7,6 +9,7 @@ import '../data/repositories/environment_repository.dart';
 import '../data/repositories/repositories.dart';
 import '../data/repositories/transfer_repository.dart';
 import '../data/secrets/secret_store.dart';
+import '../data/settings/app_prefs.dart';
 
 /// Overridden in `main` with the opened database.
 final databaseProvider = Provider<AppDatabase>(
@@ -101,14 +104,76 @@ class TagFilterController extends Notifier<Set<String>> {
 
 final tagFilterProvider = NotifierProvider<TagFilterController, Set<String>>(TagFilterController.new);
 
+/// A folder the tree should open, select and scroll to (from search). The
+/// tree clears it once shown.
+class RevealFolderController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void reveal(String folderId) => state = folderId;
+
+  void done() => state = null;
+}
+
+final revealFolderProvider = NotifierProvider<RevealFolderController, String?>(RevealFolderController.new);
+
+/// Whether the Favourites section at the top of the tree is open.
+class FavouritesOpenController extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void toggle() => state = !state;
+}
+
+final favouritesOpenProvider = NotifierProvider<FavouritesOpenController, bool>(FavouritesOpenController.new);
+
 final executorProvider = Provider<RequestExecutor>((ref) {
   final executor = IoRequestExecutor();
   ref.onDispose(executor.close);
   return executor;
 });
 
-/// App-wide request defaults (timeouts, redirects, TLS).
-final defaultSettingsProvider = Provider((ref) => const EffectiveSettings());
+/// Preferences from Settings: request defaults, proxy, global shortcut.
+class PrefsController extends Notifier<AppPrefs> {
+  PrefsController([this._initial = const AppPrefs()]);
+
+  final AppPrefs _initial;
+
+  @override
+  AppPrefs build() => _initial;
+
+  Future<void> set(AppPrefs prefs) async {
+    if (prefs == state) return;
+    state = prefs;
+    await ref.read(settingsRepositoryProvider).set(AppPrefs.settingKey, prefs.encode());
+  }
+
+  /// Saves the proxy password in the keychain; empty removes it.
+  Future<void> setProxyPassword(String password) async {
+    final store = ref.read(secretStoreProvider);
+    if (password.isEmpty) {
+      await store.delete(SecretStore.proxyKey);
+    } else {
+      await store.write(SecretStore.proxyKey, password);
+    }
+  }
+}
+
+final prefsProvider = NotifierProvider<PrefsController, AppPrefs>(PrefsController.new);
+
+/// Process environment, for the System proxy mode. Replaced in tests.
+final processEnvironmentProvider = Provider<Map<String, String>>((ref) => Platform.environment);
+
+/// App-wide request defaults (timeouts, redirects, TLS, proxy).
+final defaultSettingsProvider = Provider((ref) {
+  ref.watch(secretStatusProvider); // the proxy password may change
+  return ref
+      .watch(prefsProvider)
+      .effective(
+        proxyPassword: ref.read(secretStoreProvider).peek(SecretStore.proxyKey),
+        environment: ref.watch(processEnvironmentProvider),
+      );
+});
 
 final workspaceTreeProvider = StreamProvider<WorkspaceTree>(
   (ref) => ref.watch(workspaceRepositoryProvider).watchTree(ref.watch(projectIdProvider)),

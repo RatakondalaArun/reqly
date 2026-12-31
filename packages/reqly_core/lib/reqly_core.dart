@@ -1,6 +1,10 @@
 /// Reqly engine: request model, variables, HTTP execution, import and export.
 library;
 
+export 'src/chaining/extractor.dart';
+export 'src/chaining/json_path.dart';
+export 'src/codegen/code_generator.dart';
+export 'src/diff/line_diff.dart';
 export 'src/http/cookie_parser.dart';
 export 'src/http/io_request_executor.dart';
 export 'src/http/path_params.dart';
@@ -23,6 +27,7 @@ export 'src/model/auth_config.dart';
 export 'src/model/execution.dart';
 export 'src/model/http_method.dart';
 export 'src/model/key_value.dart';
+export 'src/model/proxy_settings.dart';
 export 'src/model/request_body.dart';
 export 'src/model/request_settings.dart';
 export 'src/model/request_spec.dart';

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly · Phase 6 screens</title>
+<style>
+  :root {
+    --bg:#F3F4F6; --panel:#FFFFFF; --raised:#F6F7F9; --line:#E3E6EA; --lineStrong:#CDD2D9;
+    --text:#14171B; --muted:#59616C; --faint:#8A929C; --accent:#3550D8; --accentSoft:rgba(53,80,216,.10);
+    --get:#15803D; --post:#B45309; --put:#1D4ED8; --del:#B91C1C; --danger:#B91C1C;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace; --ui:Inter,-apple-system,system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:#E9EBEF; font:13px/1.45 var(--ui); color:var(--text); }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { color:var(--muted); margin:0 0 28px; max-width:820px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:28px; align-items:start; }
+  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+           box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06); }
+  .frame.wide { grid-column:1/-1; }
+  .cap { padding:12px 16px; border-top:1px solid var(--line); background:var(--raised); }
+  .cap b { display:block; font-size:13px; }
+  .cap span { color:var(--muted); font-size:12px; }
+  .sidebar { background:var(--bg); width:100%; min-height:420px; padding:10px; position:relative; }
+  .seg { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:2px; margin-bottom:10px; }
+  .seg div { flex:1; text-align:center; padding:4px; border-radius:6px; color:var(--muted); }
+  .seg .on { background:var(--bg); color:var(--text); font-weight:500; box-shadow:0 0 0 1px var(--line) inset; }
+  .phead { display:flex; align-items:center; gap:6px; padding:4px 4px 8px; }
+  .switch { display:flex; align-items:center; gap:6px; padding:3px 8px; border-radius:6px; font-weight:600; flex:1; min-width:0; }
+  .switch:hover, .switch.open { background:var(--panel); box-shadow:0 0 0 1px var(--line) inset; }
+  .switch .dot { width:16px; height:16px; border-radius:4px; background:var(--accent); color:#fff; font-size:10px;
+                 display:grid; place-items:center; flex:none; }
+  .ib { width:24px; height:24px; border-radius:6px; display:grid; place-items:center; color:var(--muted); flex:none; }
+  .ib.on { background:var(--accentSoft); color:var(--accent); }
+  .row { display:flex; align-items:center; gap:6px; height:28px; padding:0 6px; border-radius:6px; position:relative; white-space:nowrap; }
+  .row:hover { background:rgba(0,0,0,.035); }
+  .row.sel { background:var(--accentSoft); }
+  .row .chev { width:12px; color:var(--faint); font-size:10px; }
+  .row .ico { color:var(--muted); }
+  .row .name { overflow:hidden; text-overflow:ellipsis; }
+  .m { font:600 10.5px var(--mono); width:34px; flex:none; }
+  .GET { color:var(--get); } .POST { color:var(--post); } .PUT { color:var(--put); } .DELETE { color:var(--del); }
+  .tag { font-size:10.5px; line-height:16px; padding:0 6px; border-radius:8px; background:var(--raised);
+         border:1px solid var(--line); color:var(--muted); flex:none; }
+  .tag.c1 { background:#EEF2FF; border-color:#D9E0FF; color:#3550D8; }
+  .tag.c2 { background:#ECFDF3; border-color:#CBEFD9; color:#15803D; }
+  .tag.c3 { background:#FFF7ED; border-color:#FBE3C6; color:#B45309; }
+  .tag .x { margin-left:4px; color:inherit; opacity:.6; }
+  .menu { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px;
+          box-shadow:0 8px 28px rgba(0,0,0,.14); min-width:210px; z-index:3; }
+  .mi { display:flex; align-items:center; gap:8px; height:28px; padding:0 8px; border-radius:5px; }
+  .mi:hover, .mi.hl { background:var(--accentSoft); }
+  .mi .k { margin-left:auto; color:var(--faint); font-size:11px; }
+  .mi.danger { color:var(--danger); }
+  .sep { height:1px; background:var(--line); margin:4px 2px; }
+  .mlabel { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); padding:6px 8px 2px; text-transform:uppercase; }
+  .rename { flex:1; height:22px; border:1px solid var(--accent); border-radius:4px; background:var(--panel);
+            font:13px var(--ui); padding:0 6px; box-shadow:0 0 0 3px var(--accentSoft); }
+  .dropline { position:absolute; left:28px; right:6px; height:2px; background:var(--accent); border-radius:1px; }
+  .dropline::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border:2px solid var(--accent);
+                      border-radius:50%; background:var(--panel); box-sizing:border-box; }
+  .row.drop { background:var(--accentSoft); box-shadow:0 0 0 1.5px var(--accent) inset; }
+  .ghost { position:absolute; display:flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px;
+           background:var(--panel); border:1px solid var(--lineStrong); box-shadow:0 10px 24px rgba(0,0,0,.16);
+           transform:rotate(-1.5deg); opacity:.95; z-index:4; }
+  .row.lifted { opacity:.35; }
+  .toast { position:absolute; left:10px; right:10px; bottom:10px; background:#14171B; color:#fff; border-radius:8px;
+           padding:8px 10px; display:flex; align-items:center; gap:8px; font-size:12.5px; }
+  .toast a { margin-left:auto; color:#A9B8FF; font-weight:600; }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; padding:0 4px 8px; align-items:center; }
+  .filters .clear { color:var(--accent); font-size:12px; margin-left:auto; }
+  /* dialog */
+  .scrim { background:rgba(20,23,27,.28); padding:36px 28px; min-height:420px; }
+  .dialog { background:var(--panel); border-radius:12px; box-shadow:0 16px 48px rgba(0,0,0,.2); max-width:460px; margin:auto; }
+  .dialog h3 { margin:0; font-size:15px; padding:16px 18px 6px; }
+  .dialog .sub { color:var(--muted); padding:0 18px 12px; font-size:12.5px; }
+  .plist { border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .prow { display:flex; align-items:center; gap:10px; white-space:nowrap; padding:9px 18px; border-bottom:1px solid var(--line); }
+  .prow:last-child { border-bottom:0; }
+  .prow .cnt { color:var(--faint); font-size:12px; margin-left:auto; }
+  .prow .act { color:var(--muted); font-size:12px; }
+  .prow input { flex:1; height:26px; border:1px solid var(--accent); border-radius:6px; padding:0 8px; font:13px var(--ui);
+                box-shadow:0 0 0 3px var(--accentSoft); }
+  .confirm { margin:12px 18px; padding:10px 12px; border:1px solid #F3C7C7; background:#FEF2F2; border-radius:8px; font-size:12.5px; }
+  .confirm .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .btn { height:28px; padding:0 12px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font:500 12.5px var(--ui); display:inline-flex; align-items:center; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.dng { background:var(--danger); border-color:var(--danger); color:#fff; }
+  .foot { display:flex; gap:8px; padding:12px 18px; }
+  .foot .btn:first-child { margin-right:auto; }
+  /* editor strip */
+  .editor { padding:14px; background:var(--panel); min-height:220px; position:relative; }
+  .urlbar { display:flex; align-items:center; height:38px; border:1px solid var(--line); border-radius:8px; background:var(--raised); }
+  .urlbar .m { width:auto; padding:0 12px; border-right:1px solid var(--line); height:100%; display:flex; align-items:center; }
+  .urlbar .u { font:12.5px var(--mono); padding:0 12px; color:var(--text); white-space:nowrap; overflow:hidden; }
+  .tagrow { display:flex; gap:6px; align-items:center; padding:10px 2px 0; flex-wrap:wrap; }
+  .addtag { font-size:11.5px; color:var(--muted); border:1px dashed var(--lineStrong); border-radius:8px; padding:0 8px; line-height:18px; }
+  .taginput { position:relative; }
+  .taginput input { height:22px; border:1px solid var(--accent); border-radius:8px; padding:0 8px; font:12px var(--ui); width:120px;
+                    box-shadow:0 0 0 3px var(--accentSoft); }
+  .taginput .menu { top:28px; left:0; min-width:170px; }
+  .picker .prow { padding:7px 18px; }
+  .picker .prow.off { color:var(--faint); }
+  .picker .prow.sel { background:var(--accentSoft); }
+</style>
+<style>
+  .tb { display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .lights { display:flex; gap:7px; margin-right:6px; } .lights i { width:11px; height:11px; border-radius:50%; background:#D9DCE1; display:block; }
+  .search { flex:1; max-width:340px; margin:0 auto; height:28px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--faint); display:flex; align-items:center; padding:0 10px; font-size:12.5px; }
+  .envbtn { display:flex; align-items:center; gap:7px; height:28px; padding:0 10px; border:1px solid var(--line); border-radius:7px; background:var(--panel); font-weight:500; }
+  .envbtn.open { box-shadow:0 0 0 3px var(--accentSoft); border-color:var(--accent); }
+  .cdot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
+  .themes { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--muted); font-size:12px; }
+  .themes span { width:24px; height:22px; display:grid; place-items:center; border-radius:5px; } .themes .on { background:var(--bg); color:var(--text); }
+  table.vars { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.vars th { text-align:left; font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; padding:6px 8px; }
+  table.vars td { white-space:nowrap; padding:0 8px; height:32px; border-top:1px solid var(--line); }
+  .mono { font-family:var(--mono); font-size:12px; }
+  .cb { width:14px; height:14px; border-radius:3px; background:var(--accent); display:inline-block; vertical-align:middle; }
+  .cb.off { background:var(--panel); border:1.5px solid var(--lineStrong); }
+  .type { font-size:11.5px; color:var(--muted); } .type.secret { color:#B45309; }
+  .eye { color:var(--faint); font-size:12px; }
+  .tabs { display:flex; gap:18px; border-bottom:1px solid var(--line); padding:0 18px; }
+  .tabs div { padding:9px 0; color:var(--muted); font-weight:500; } .tabs .on { color:var(--text); box-shadow:inset 0 -2px var(--accent); }
+  .tabs .b { color:var(--faint); font-weight:400; font-size:11.5px; margin-left:3px; }
+  .segs { display:inline-flex; border:1px solid var(--line); border-radius:7px; padding:2px; background:var(--raised); gap:2px; }
+  .segs span { padding:3px 10px; border-radius:5px; color:var(--muted); font-size:12px; } .segs .on { background:var(--panel); color:var(--text); box-shadow:0 0 0 1px var(--line); }
+  .field { height:30px; border:1px solid var(--line); border-radius:7px; background:var(--raised); display:flex; align-items:center; padding:0 10px; }
+  .lab { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; margin:14px 0 6px; }
+  .var { color:var(--accent); background:var(--accentSoft); border-radius:3px; padding:0 1px; }
+  .var.miss { color:#B45309; background:rgba(180,83,9,.10); }
+  .note { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; padding:9px 12px; border-radius:8px; background:var(--raised); border:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+  .banner { display:flex; gap:10px; align-items:center; padding:9px 14px; background:#FFF7ED; border-bottom:1px solid #FBE3C6; color:#7C3A06; font-size:12.5px; }
+  .banner a { margin-left:auto; color:#B45309; font-weight:600; }
+  .ac { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.14); width:360px; padding:4px; z-index:3; }
+  .ac .it { display:grid; grid-template-columns:1fr auto 90px; gap:10px; align-items:center; height:30px; padding:0 8px; border-radius:5px; }
+  .ac .it.hl { background:var(--accentSoft); }
+  .ac .sc { font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.04em; }
+  .ac .val { font:11.5px var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+  .ac .foot { border-top:1px solid var(--line); margin-top:4px; padding:6px 8px 2px; color:var(--faint); font-size:11px; }
+  .tip { position:absolute; background:#14171B; color:#fff; border-radius:8px; padding:8px 10px; font-size:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); z-index:3; width:250px; }
+  .tip .k { color:#9AA2AD; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .tip .v { font:12px var(--mono); margin:2px 0 6px; }
+  textarea.bulk { width:100%; height:170px; border:1px solid var(--accent); border-radius:8px; padding:10px; font:12px/1.7 var(--mono); color:var(--text); box-shadow:0 0 0 3px var(--accentSoft); resize:none; }
+</style>
+<style>
+  .pal { background:var(--panel); border-radius:12px; box-shadow:0 16px 48px rgba(0,0,0,.2); max-width:560px; margin:auto; overflow:hidden; }
+  .pal .q { height:44px; display:flex; align-items:center; padding:0 16px; border-bottom:1px solid var(--line); font-size:14px; }
+  .pal .q .cur { width:1.5px; height:18px; background:var(--accent); margin-left:1px; }
+  .pal .grp { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; padding:8px 16px 2px; }
+  .pal .it { white-space:nowrap; display:flex; align-items:center; gap:8px; height:32px; padding:0 16px; }
+  .pal .it.hl { background:var(--accentSoft); }
+  .pal .it .r { margin-left:auto; color:var(--faint); font-size:11.5px; }
+  .pal mark { background:none; color:var(--accent); font-weight:700; }
+  .pal .u { color:var(--faint); font:11.5px var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
+  .star { color:#D79A00; }
+  .sw { width:28px; height:16px; border-radius:9px; background:var(--lineStrong); position:relative; flex:none; display:inline-block; vertical-align:middle; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#fff; }
+  .sw.on { background:var(--accent); } .sw.on::after { left:14px; }
+  .itoast { display:inline-flex; gap:12px; align-items:center; background:#14171B; color:#fff; border-radius:9px; padding:10px 14px; font-size:12.5px; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+  .itoast a { color:#8EA6FF; font-weight:600; }
+  pre.code { margin:0; padding:12px; background:var(--raised); border:1px solid var(--line); border-radius:8px; font:11.5px/1.65 var(--mono); white-space:pre; overflow:hidden; }
+  .k1 { color:#7C3AED; } .k2 { color:#15803D; } .k3 { color:#B45309; }
+  .segs { display:inline-flex; background:var(--raised); border:1px solid var(--line); border-radius:7px; padding:2px; font-size:12px; }
+  .segs span { padding:3px 10px; border-radius:5px; color:var(--muted); } .segs .on { background:var(--panel); color:var(--text); box-shadow:0 0 0 1px var(--line); font-weight:500; }
+  .diff { font:11.5px/1.7 var(--mono); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .diff div { display:flex; white-space:pre; } .diff .g { width:30px; text-align:right; padding-right:6px; color:var(--faint); flex:none; }
+  .diff .s { width:16px; text-align:center; flex:none; }
+  .diff .add { background:#ECFDF3; } .diff .add .s { color:#15803D; } .diff .del { background:#FEF2F2; } .diff .del .s { color:#B91C1C; }
+  .diff .fold { background:var(--raised); color:var(--faint); justify-content:center; font-family:var(--ui); font-size:11.5px; }
+  .stat { display:flex; gap:18px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; font-size:12.5px; align-items:center; }
+  .stat b { font-size:15px; }
+  .pass { color:#15803D; } .fail { color:#B91C1C; }
+  table.res { width:100%; border-collapse:collapse; font-size:12.5px; } table.res td { padding:0 8px; height:32px; border-top:1px solid var(--line); white-space:nowrap; }
+  table.res tr.sel td { background:var(--accentSoft); }
+  .chip { font:11px var(--mono); padding:1px 6px; border-radius:6px; background:#EEF2FF; color:#3550D8; }
+  .srow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .srow .t { flex:1; } .srow .t div:last-child { color:var(--muted); font-size:12px; }
+  .inp { height:28px; border:1px solid var(--line); border-radius:6px; background:var(--panel); display:inline-flex; align-items:center; padding:0 9px; font:12.5px var(--mono); }
+  .kbd { font:11px var(--mono); padding:1px 6px; border:1px solid var(--lineStrong); border-bottom-width:2px; border-radius:5px; background:var(--panel); }
+  .kgrid { display:grid; grid-template-columns:1fr 1fr; gap:4px 28px; font-size:12.5px; }
+  .grid { grid-template-columns:repeat(auto-fill,minmax(440px,1fr)); }
+  .kgrid div { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<h1>Phase 6 · Productivity</h1>
+<p class="lede">New screens for review, light theme. Search, favourites, extractors (chaining), runner, code generation, response compare, settings and the shortcut sheet. Plan: <code>docs/PHASE6.md</code>.</p>
+<div class="grid"><div class="frame"><div class="scrim"><div class="pal">
+<div class="q">gu<span class="cur"></span><span style="margin-left:auto;color:var(--faint);font-size:12px">#tag · &gt; commands</span></div>
+<div class="grp">Favourites</div>
+<div class="it hl"><span class="star">★</span><span class="m GET">GET</span><span><mark>G</mark>et <mark>u</mark>ser</span><span class="u">{{base_url}}/users/:id</span><span class="r">Users</span></div>
+<div class="grp">Requests</div>
+<div class="it"><span class="m GET">GET</span><span><mark>G</mark>et <mark>u</mark>sage</span><span class="u">{{base_url}}/billing/usage</span><span class="r">Billing · <b>Acme Admin</b></span></div>
+<div class="it"><span class="m POST">POST</span><span><mark>G</mark>rant <mark>u</mark>pload</span><span class="u">/uploads/grant</span><span class="r">Files</span></div>
+<div class="grp">Folders</div>
+<div class="it"><span>▸</span><span><mark>G</mark>roup <mark>u</mark>sers</span><span class="r">Admin</span></div>
+<div class="grp">History</div>
+<div class="it"><span class="m GET">GET</span><span class="u" style="max-width:none">https://api.acme.dev/<mark>gu</mark>ests?page=2</span><span class="r">2 h ago</span></div>
+<div class="grp">Commands</div>
+<div class="it"><span>⌘</span><span><mark>G</mark>enerate code…</span><span class="r">⌥⌘C</span></div>
+</div></div><div class="cap"><b>1 · Global search (⌘K)</b><span>One list grouped by kind: favourites first, then requests from every project (other project named in bold), folders, history, commands. Word-start fuzzy match; Enter opens, switching project if needed.</span></div></div><div class="frame wide"><div style="display:grid;grid-template-columns:240px 1fr">
+<div class="sidebar" style="min-height:300px">
+<div class="seg"><div class="on">Collections</div><div>History</div></div>
+<div class="mlabel">★ Favourites</div>
+<div class="row sel"><span class="m GET">GET</span><span class="name">Get user</span></div>
+<div class="row"><span class="m POST">POST</span><span class="name">Login</span></div>
+<div class="sep" style="margin:6px 2px"></div>
+<div class="row"><span class="chev">▾</span><span class="ico">▤</span><span class="name">Users</span></div>
+<div class="row" style="padding-left:24px"><span class="m GET">GET</span><span class="name">List users</span></div>
+<div class="row" style="padding-left:24px"><span class="m GET">GET</span><span class="name">Get user</span><span class="star" style="margin-left:auto">★</span></div>
+<div class="row"><span class="chev">▸</span><span class="ico">▤</span><span class="name">Auth</span></div>
+</div>
+<div class="editor"><div class="urlbar"><span class="m GET">GET</span><span class="u">{{base_url}}/users/:id</span><span style="margin-left:auto;padding:0 12px" class="star" title="Unstar (⇧⌘F)">★</span></div>
+<div style="margin-top:14px;color:var(--muted);font-size:12px">The star in the URL bar toggles the favourite (⇧⌘F). Also in the row menu.</div></div></div><div class="cap"><b>2 · Favourites</b><span>A collapsible section at the top of the tree, current project only, tree order. Starred rows show a small star.</span></div></div><div class="frame wide"><div class="editor" style="padding:0">
+<div class="tabs"><div>Params</div><div>Headers</div><div>Body</div><div>Auth</div><div>Vars</div><div class="on">Extract<span class="b">2</span></div><div>Settings</div></div>
+<div style="padding:10px 18px">
+<table class="vars"><tr><th></th><th>From</th><th>Expression</th><th>Into</th><th>Where</th><th>Secret</th><th>Last value</th></tr>
+<tr><td><span class="cb"></span></td><td>JSON body</td><td class="mono">$.data.token</td><td class="mono">access_token</td><td>Active environment</td><td><span class="type secret">secret</span></td><td class="mono">•••• 9f2c</td></tr>
+<tr><td><span class="cb"></span></td><td>Header</td><td class="mono">X-Request-Id</td><td class="mono">last_request_id</td><td>Globals</td><td><span class="type">plain</span></td><td class="mono" style="color:#B45309">not found</td></tr>
+<tr><td><span class="cb off"></span></td><td style="color:var(--faint)">From…</td><td></td><td></td><td></td><td></td><td></td></tr></table>
+<div style="margin-top:10px;color:var(--muted);font-size:12px">Runs after a 2xx or 3xx response, from Send and from the runner. Reads the response only: no scripts. Paths: <span class="mono">$ .key ['key'] [0]</span>.</div></div></div><div class="cap"><b>3 · Extract tab</b><span>Rules per request. "Where" falls back to Globals when no environment is active. Secret values go to the keychain.</span></div></div><div class="frame"><div style="padding:26px;background:var(--bg);min-height:140px;display:grid;place-items:center;gap:12px">
+<div class="itoast">✓ Set access_token in Development <span style="opacity:.6">•••• 9f2c</span> <a>Undo</a></div>
+<div class="itoast" style="background:#3B2A0A">1 extract rule found nothing: last_request_id (header X-Request-Id) <a>Show</a></div></div><div class="cap"><b>4 · After a send</b><span>Undo restores the previous values. A rule that misses leaves the variable as it was.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:600px"><h3>Generate code · Get user</h3><div style="padding:12px 18px">
+<div style="display:flex;align-items:center;gap:10px"><span class="segs"><span>cURL</span><span class="on">JavaScript</span><span>Python</span><span>Go</span></span>
+<span style="margin-left:auto;font-size:12px;color:var(--muted)"><span class="sw"></span> Include secret values</span></div>
+<pre class="code" style="margin-top:12px"><span class="k1">const</span> res = <span class="k1">await</span> fetch(<span class="k2">"https://api.acme.dev/users/42"</span>, {
+  method: <span class="k2">"GET"</span>,
+  headers: {
+    <span class="k2">"Accept"</span>: <span class="k2">"application/json"</span>,
+    <span class="k2">"Authorization"</span>: <span class="k2">`Bearer ${</span>process.env.ACCESS_TOKEN<span class="k2">}`</span>,
+  },
+});
+console.log(res.status, <span class="k1">await</span> res.text());</pre>
+<div style="margin-top:8px;color:var(--muted);font-size:12px">Built from the request as it would be sent in <b>Development</b>. 1 secret is read from <span class="mono">ACCESS_TOKEN</span>.</div></div><div class="foot"><span></span><span class="btn">Close</span><span class="btn pri">Copy</span></div></div></div><div class="cap"><b>5 · Generate code (⌥⌘C)</b><span>cURL, fetch, Python requests, Go net/http. Secrets become environment lookups unless the switch is on (asks first, like export).</span></div></div><div class="frame wide"><div class="editor">
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><b>Compare</b>
+<span class="inp" style="font-family:var(--ui)">#5 · 14:02:11 ▾</span><span style="color:var(--faint)">with</span><span class="inp" style="font-family:var(--ui)">#4 · 13:58:40 ▾</span>
+<span style="margin-left:auto;font-size:12px;color:var(--muted)"><span class="sw on"></span> Sort keys &nbsp; <span class="sw on"></span> Changes only</span></div>
+<div class="stat"><span>Status <b class="pass">200</b> → <b class="fail">404</b></span><span>Time <b>182 ms</b> → <b>96 ms</b></span><span>Size <b>1.2 KB</b> → <b>88 B</b></span><span style="margin-left:auto;color:var(--muted)"><span class="pass">+3</span> <span class="fail">−11</span> lines · 2 headers changed</span></div>
+<div class="segs" style="margin:10px 0"><span class="on">Body</span><span>Headers</span></div>
+<div class="diff">
+<div class="fold">⋯ 4 unchanged lines</div>
+<div class="del"><span class="g">5</span><span class="s">−</span>  "id": 42,</div>
+<div class="del"><span class="g">6</span><span class="s">−</span>  "name": "Ada Lovelace",</div>
+<div class="add"><span class="g">5</span><span class="s">+</span>  "error": "not_found",</div>
+<div class="add"><span class="g">6</span><span class="s">+</span>  "message": "No user 42",</div>
+<div><span class="g">7</span><span class="s"> </span>  "requestId": "r-77",</div>
+<div class="fold">⋯ 9 unchanged lines</div>
+</div></div><div class="cap"><b>6 · Response compare</b><span>Last 5 responses of the tab, in memory only. JSON pretty-printed (keys sorted optionally) and diffed line by line. Over 2 MB is not diffed.</span></div></div><div class="frame wide"><div style="display:grid;grid-template-columns:260px 1fr;min-height:400px">
+<div style="background:var(--bg);padding:14px;border-right:1px solid var(--line)">
+<b>Run · Auth flow</b><div style="color:var(--muted);font-size:12px;margin:2px 0 10px">3 requests · Development</div>
+<div class="row"><span class="cb"></span><span class="m POST">POST</span><span class="name">Login</span><span style="margin-left:auto;color:var(--faint)">⋮⋮</span></div>
+<div class="row"><span class="cb"></span><span class="m GET">GET</span><span class="name">Me</span><span style="margin-left:auto;color:var(--faint)">⋮⋮</span></div>
+<div class="row"><span class="cb off"></span><span class="m DELETE">DELETE</span><span class="name" style="color:var(--faint)">Logout</span></div>
+<div class="lab">Environment</div><div class="field">● Development ▾</div>
+<div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1"><div class="lab" style="margin-top:0">Iterations</div><span class="inp">1</span></div><div style="flex:1"><div class="lab" style="margin-top:0">Delay ms</div><span class="inp">0</span></div></div>
+<div style="margin-top:12px;font-size:12.5px"><span class="sw on"></span> Stop on first failure</div>
+<div style="margin-top:6px;font-size:12.5px"><span class="sw"></span> 4xx/5xx count as passed</div>
+<div style="margin-top:14px"><span class="btn pri" style="width:100%;justify-content:center">Run again</span></div>
+<div style="margin-top:10px;color:var(--faint);font-size:11.5px">Pass and fail come from status codes. Scripts are never run. Runs are not saved to history.</div>
+</div>
+<div style="padding:14px">
+<div class="stat"><span><b class="pass">2</b> passed</span><span><b class="fail">0</b> failed</span><span><b>214 ms</b> total</span><span style="margin-left:auto;color:var(--muted)">Iteration 1 of 1</span><span class="btn">Copy JSON</span></div>
+<table class="res" style="margin-top:10px">
+<tr><td class="pass">✓</td><td><span class="m POST">POST</span></td><td>Login</td><td class="pass">200</td><td>142 ms</td><td>312 B</td><td><span class="chip">access_token ••••9f2c</span></td></tr>
+<tr class="sel"><td class="pass">✓</td><td><span class="m GET">GET</span></td><td>Me</td><td class="pass">200</td><td>72 ms</td><td>1.1 KB</td><td></td></tr>
+</table>
+<div style="margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px;font:11.5px/1.6 var(--mono);color:var(--muted)">{ "id": 7, "email": "ada@acme.dev", "roles": ["admin"] }<div style="font-family:var(--ui);color:var(--faint);margin-top:4px">Selected row's response, read-only · Headers · Request</div></div>
+</div></div><div class="cap"><b>7 · Runner (Run folder…)</b><span>The exit test: Login extracts access_token, Me uses it. Results stay until the app quits; Cancel stops after the current request.</span></div></div><div class="frame"><div class="editor" style="padding:16px 22px">
+<div class="mlabel" style="padding-left:0">Requests</div>
+<div class="srow"><div class="t"><div>Timeout</div><div>When a request does not set its own.</div></div><span class="inp">30000</span> ms</div>
+<div class="srow"><div class="t"><div>Follow redirects</div><div>Up to this many hops.</div></div><span class="inp">10</span><span class="sw on"></span></div>
+<div class="srow"><div class="t"><div>Verify TLS certificates</div><div>Turning it off asks first and shows a warning in the status bar.</div></div><span class="sw on"></span></div>
+<div class="mlabel" style="padding-left:0;margin-top:12px">Proxy</div>
+<div class="srow"><div class="t"><div>Mode</div><div>System reads HTTPS_PROXY, HTTP_PROXY and NO_PROXY.</div></div><span class="segs"><span>None</span><span>System</span><span class="on">Manual</span></span></div>
+<div class="srow"><div class="t"><div>Host and port</div></div><span class="inp">proxy.corp.local</span><span class="inp" style="width:64px">8080</span></div>
+<div class="srow"><div class="t"><div>User name and password</div><div>Password is kept in the keychain.</div></div><span class="inp">arun</span><span class="inp">••••••</span></div>
+<div class="srow"><div class="t"><div>Bypass</div></div><span class="inp">localhost, 127.0.0.1, *.internal</span></div>
+<div class="mlabel" style="padding-left:0;margin-top:12px">Global shortcut</div>
+<div class="srow"><div class="t"><div>Bring Reqly to the front with a new quick tab</div><div>Works from any app. Not available on Wayland.</div></div><span class="kbd">⌃</span><span class="kbd">⌥</span><span class="kbd">Space</span><span class="sw"></span></div>
+</div><div class="cap"><b>8 · Settings</b><span>Request defaults become editable; new Proxy and Global shortcut sections. Stored on this computer; no schema change.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:600px"><h3>Keyboard shortcuts</h3><div style="padding:10px 18px">
+<div class="mlabel" style="padding-left:0">General</div>
+<div class="kgrid"><div>Search and commands<span class="kbd">⌘K</span></div><div>Import<span class="kbd">⌘O</span></div><div>Settings<span class="kbd">⌘,</span></div><div>This sheet<span class="kbd">⌘/</span></div><div>Switch environment<span class="kbd">⌘E</span></div><div>Manage environments<span class="kbd">⇧⌘E</span></div></div>
+<div class="mlabel" style="padding-left:0;margin-top:8px">Request</div>
+<div class="kgrid"><div>Send<span class="kbd">⌘↵</span></div><div>Save<span class="kbd">⌘S</span></div><div>Focus URL<span class="kbd">⌘L</span></div><div>Favourite<span class="kbd">⇧⌘F</span></div><div>Generate code<span class="kbd">⌥⌘C</span></div><div>Cancel<span class="kbd">Esc</span></div></div>
+<div class="mlabel" style="padding-left:0;margin-top:8px">Tabs and sidebar</div>
+<div class="kgrid"><div>New quick tab<span class="kbd">⌘N</span></div><div>Close tab<span class="kbd">⌘W</span></div><div>Next tab<span class="kbd">⌃Tab</span></div><div>Rename<span class="kbd">F2</span></div><div>Duplicate<span class="kbd">⌘D</span></div><div>Move up / down<span class="kbd">⌥↑ ⌥↓</span></div></div>
+</div><div class="foot"><span></span><span class="btn pri">Close</span></div></div></div><div class="cap"><b>9 · Keyboard shortcuts (⌘/)</b><span>Ctrl instead of ⌘ on Windows and Linux. Also listed in Settings and searchable in ⌘K.</span></div></div></div>
+</body>
+</html>

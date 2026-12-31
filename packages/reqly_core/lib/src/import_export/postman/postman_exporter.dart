@@ -16,7 +16,7 @@ abstract final class PostmanCollectionExporter {
   static const schema = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json';
 
   /// What the format loses, for the Export dialog.
-  static const losses = 'Tags are lost; request variables are not exported';
+  static const losses = 'Tags, favourites and extract rules are lost; request variables are not exported';
 
   /// A bundle with one top-level folder and nothing else becomes that
   /// collection; otherwise the bundle is the collection.

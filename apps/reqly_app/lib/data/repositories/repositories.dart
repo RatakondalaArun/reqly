@@ -89,6 +89,30 @@ class SettingsRepository {
       _db.into(_db.appSettings).insertOnConflictUpdate(AppSetting(key: key, value: value));
 }
 
+class SearchRequest {
+  const SearchRequest(this.row, this.projectName, this.folderPath, this.tags);
+
+  final Request row;
+  final String projectName;
+  final String folderPath;
+  final List<String> tags;
+}
+
+class SearchFolder {
+  const SearchFolder(this.row, this.projectName, this.parentPath);
+
+  final Collection row;
+  final String projectName;
+  final String parentPath;
+}
+
+class SearchIndex {
+  const SearchIndex({required this.requests, required this.folders});
+
+  final List<SearchRequest> requests;
+  final List<SearchFolder> folders;
+}
+
 /// A folder in the sidebar tree, with its children.
 class FolderNode {
   FolderNode(this.collection, this.folders, this.requests);
@@ -119,16 +143,18 @@ class WorkspaceTree {
     return out;
   }
 
+  /// Every request in the order the tree shows them: each folder's
+  /// subfolders, then its requests; root requests last.
   Iterable<Request> get allRequests sync* {
-    yield* rootRequests;
     Iterable<Request> walk(List<FolderNode> nodes) sync* {
       for (final n in nodes) {
-        yield* n.requests;
         yield* walk(n.folders);
+        yield* n.requests;
       }
     }
 
     yield* walk(folders);
+    yield* rootRequests;
   }
 }
 
@@ -499,8 +525,14 @@ class WorkspaceRepository {
   /// Returns the stored spec.
   Future<RequestSpec> saveRequest(String projectId, RequestSpec spec) => _db.transaction(() async {
     final now = DateTime.now().toUtc();
-    final stored = spec.copyWith(updatedAt: now, tags: TagRules.clean(spec.tags));
-    final existing = await requestRow(stored.id);
+    final existing = await requestRow(spec.id);
+    // The `favorite` column is the source of truth: a save from an older tab
+    // copy must not clear a star set since.
+    final stored = spec.copyWith(
+      updatedAt: now,
+      tags: TagRules.clean(spec.tags),
+      favorite: existing?.favorite ?? spec.favorite,
+    );
     final project = existing?.projectId ?? projectId;
     final key = existing != null && existing.collectionId == stored.collectionId
         ? existing.sortKey
@@ -685,7 +717,43 @@ class WorkspaceRepository {
         return out;
       });
 
-  static RequestSpec specOf(Request row) => RequestSpec.fromJson(_decode(row.specJson));
+  static RequestSpec specOf(Request row) =>
+      RequestSpec.fromJson(_decode(row.specJson)).copyWith(favorite: row.favorite);
+
+  /// Stars or unstars a request.
+  Future<void> setFavorite(String id, bool on) =>
+      (_db.update(_db.requests)..where((t) => t.id.equals(id))).write(RequestsCompanion(favorite: Value(on)));
+
+  /// Every saved request and folder in every project, for global search.
+  Future<SearchIndex> searchIndex() async {
+    final projects = {for (final p in await _db.select(_db.projects).get()) p.id: p.name};
+    final folders = await _db.select(_db.collections).get();
+    final byId = {for (final f in folders) f.id: f};
+    String path(String? id) {
+      final names = <String>[];
+      final seen = <String>{};
+      while (id != null && seen.add(id)) {
+        final f = byId[id];
+        if (f == null) break;
+        names.insert(0, f.name);
+        id = f.parentId;
+      }
+      return names.join(' / ');
+    }
+
+    final tags = <String, List<String>>{};
+    for (final t in await _db.select(_db.requestTags).get()) {
+      (tags[t.requestId] ??= []).add(t.tag);
+    }
+    final requests = await (_db.select(_db.requests)..orderBy([(t) => OrderingTerm.asc(t.sortKey)])).get();
+    return SearchIndex(
+      requests: [
+        for (final r in requests)
+          SearchRequest(r, projects[r.projectId] ?? '', path(r.collectionId), tags[r.id] ?? const []),
+      ],
+      folders: [for (final f in folders) SearchFolder(f, projects[f.projectId] ?? '', path(f.parentId))],
+    );
+  }
 
   /// The auth of the nearest folder (from [collectionId] upward) that sets one.
   Future<AuthConfig?> inheritedAuth(String? collectionId) async {

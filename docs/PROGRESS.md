@@ -100,16 +100,48 @@ as noted.
 - [ ] Not yet checked by hand: the macOS Open and Save dialogs. The build carries the
   `files.user-selected.read-write` entitlement; the flows are covered by widget tests with a fake file picker.
 
+## Phase 6: Productivity
+
+- [x] Global search in the command palette: requests and folders of every project with folder path, project and
+  tags; favourites, open tabs and history sections; fuzzy word-start matching with highlights; `#tag` and `>`
+- [x] Favourites: star in the URL bar, tree menu, palette and ⇧⌘F; Favourites section at the top of the tree; the
+  star survives saves from open tabs
+- [x] Keyboard shortcuts sheet (⌘/) from the palette and Settings
+- [x] Extract tab: JSON path, header, status and regex rules into the active environment (globals when none) or
+  globals, optionally secret (keychain); toast with the values (secrets masked) and Undo; a warning toast lists
+  rules that found nothing; 4xx and 5xx run no rules
+- [x] Collection runner (`/runner`): folder menu "Run folder…", project menu "Run project…", palette; reorder and
+  skip for one run, environment, iterations 1–100, delay, stop on first failure, 4xx/5xx as passed; Cancel stops
+  after the current request; results with response, headers and the request sent (credentials masked); Copy JSON
+  (no secret values); last run kept per folder until quit; nothing written to history
+- [x] Exit test: a local server with `/login` and `/me`; the runner logs in, extracts the token into the
+  environment as a secret, and `/me` passes; a wrong password stops the run with "stop on first failure"
+- [x] Generate code (⌥⌘C, URL bar, tree menu, palette): cURL, fetch, Python `requests`, Go; secrets as environment
+  lookups unless "Include secret values" is confirmed; Copy as cURL uses the generator
+- [x] Compare: the last 5 responses per tab, body line diff (pretty JSON, optional key sort, changes only with
+  expandable folds) and header changes; over 2 MB not diffed
+- [x] Settings: default timeout, redirects, TLS (turning it off asks first; status bar warning), proxy (none,
+  system, manual with bypass and keychain password; "via proxy" on the response), global shortcut with recorder
+- [ ] Not yet checked by hand: the global shortcut on macOS, Windows and Linux (registration errors are shown in
+  Settings and leave it off), and a real proxy (covered by tests with an in-process proxy server)
+
+Deviations from `PHASE6.md`:
+
+- The palette shows **open tabs** where the plan said "recently opened".
+- Compare opens as a dialog from the response header rather than a side panel.
+- Copy as cURL no longer writes secret values; it reads them from environment variables, like generated code.
+- Request-local secret variables are masked in generated code too.
+
 ## Later phases
 
-See `PLAN.md`. Phase 6 (productivity) is next.
+See `PLAN.md`. Phase 7 is next.
 
 ## Last checks
 
 | Check | Result |
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
-| `reqly_core` tests | 75 passed |
-| `reqly_ui` tests | 20 passed |
-| `reqly_app` tests | 62 passed (unit, Drift, migrations, secrets, import/export, widget flows) |
-| `flutter build macos --release` | Built `Reqly.app` (52 MB); launches, creates `reqly.sqlite` in the sandbox container |
+| `reqly_core` tests | 93 passed |
+| `reqly_ui` tests | 24 passed |
+| `reqly_app` tests | 79 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows) |
+| `flutter build macos --release` | Built `Reqly.app` (61 MB) |

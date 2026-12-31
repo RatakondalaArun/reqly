@@ -5,6 +5,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../codegen/codegen_dialog.dart';
 import 'save_dialog.dart';
 
 /// Actions shared by the URL bar, the command palette and shortcuts.
@@ -110,16 +111,8 @@ abstract final class RequestActions {
   /// Copies the active tab as a cURL command (variables resolved).
   static Future<String?> curlFor(WidgetRef ref, RequestTab tab) => curlForSpec(ref, tab.spec);
 
-  /// [spec] as a cURL command (variables resolved), or null if it cannot be built.
-  static Future<String?> curlForSpec(WidgetRef ref, RequestSpec spec) async {
-    final inherited = await ref.read(workspaceRepositoryProvider).inheritedAuth(spec.collectionId);
-    try {
-      final resolved = RequestBuilder(
-        defaults: ref.read(defaultSettingsProvider),
-      ).resolve(spec, ref.read(variableChainProvider(spec.collectionId)), inheritedAuth: inherited);
-      return CurlExporter.export(resolved);
-    } on RequestBuildException {
-      return null;
-    }
-  }
+  /// [spec] as a cURL command (variables resolved, secrets read from
+  /// environment variables), or null if it cannot be built.
+  static Future<String?> curlForSpec(WidgetRef ref, RequestSpec spec) async =>
+      (await generateCode(ref, spec, CodeLanguage.curl))?.code;
 }

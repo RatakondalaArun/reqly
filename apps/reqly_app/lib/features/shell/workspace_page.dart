@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/settings/app_prefs.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../chaining/extraction.dart';
+import '../codegen/codegen_dialog.dart';
 import '../environments/environment_actions.dart';
 import '../import_export/import_dialog.dart';
 import '../palette/palette.dart';
@@ -13,7 +16,9 @@ import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../response/response_view.dart';
 import '../sidebar/sidebar.dart';
+import '../workspace/workspace_actions.dart';
 import 'app_title_bar.dart';
+import 'shortcut_map.dart';
 
 class _NewTabIntent extends Intent {
   const _NewTabIntent();
@@ -55,6 +60,18 @@ class _ManageEnvsIntent extends Intent {
   const _ManageEnvsIntent();
 }
 
+class _ShortcutsIntent extends Intent {
+  const _ShortcutsIntent();
+}
+
+class _FavouriteIntent extends Intent {
+  const _FavouriteIntent();
+}
+
+class _CodegenIntent extends Intent {
+  const _CodegenIntent();
+}
+
 class _ImportIntent extends Intent {
   const _ImportIntent();
 }
@@ -68,9 +85,9 @@ class _NextTabIntent extends Intent {
 /// Both ⌘ (macOS) and Ctrl (Windows, Linux) work everywhere.
 Map<ShortcutActivator, Intent> _shortcuts() {
   final map = <ShortcutActivator, Intent>{};
-  void both(LogicalKeyboardKey key, Intent intent, {bool shift = false}) {
-    map[SingleActivator(key, meta: true, shift: shift)] = intent;
-    map[SingleActivator(key, control: true, shift: shift)] = intent;
+  void both(LogicalKeyboardKey key, Intent intent, {bool shift = false, bool alt = false}) {
+    map[SingleActivator(key, meta: true, shift: shift, alt: alt)] = intent;
+    map[SingleActivator(key, control: true, shift: shift, alt: alt)] = intent;
   }
 
   both(LogicalKeyboardKey.keyN, const _NewTabIntent());
@@ -85,6 +102,9 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   both(LogicalKeyboardKey.keyE, const _EnvMenuIntent());
   both(LogicalKeyboardKey.keyE, const _ManageEnvsIntent(), shift: true);
   both(LogicalKeyboardKey.keyO, const _ImportIntent());
+  both(LogicalKeyboardKey.slash, const _ShortcutsIntent());
+  both(LogicalKeyboardKey.keyC, const _CodegenIntent(), alt: true);
+  both(LogicalKeyboardKey.keyF, const _FavouriteIntent(), shift: true);
   both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
   both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
@@ -100,6 +120,9 @@ class WorkspacePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = RqColors.of(context);
+    ref.listen(extractionEventProvider, (_, e) {
+      if (e != null) showExtractionToast(context, ref, e.outcome);
+    });
     final state = ref.watch(tabsProvider);
     final active = state.active;
     final tabs = ref.read(tabsProvider.notifier);
@@ -127,6 +150,14 @@ class WorkspacePage extends ConsumerWidget {
           _EnvMenuIntent: CallbackAction<_EnvMenuIntent>(onInvoke: (_) => EnvironmentActions.showMenu(context, ref)),
           _ManageEnvsIntent: CallbackAction<_ManageEnvsIntent>(onInvoke: (_) => EnvironmentActions.manage(context)),
           _ImportIntent: CallbackAction<_ImportIntent>(onInvoke: (_) => showImportDialog(context)),
+          _ShortcutsIntent: CallbackAction<_ShortcutsIntent>(onInvoke: (_) => showShortcutSheet(context)),
+          _CodegenIntent: CallbackAction<_CodegenIntent>(
+            onInvoke: (_) => active == null ? null : showCodegenDialog(context, active.spec),
+          ),
+          _FavouriteIntent: CallbackAction<_FavouriteIntent>(
+            onInvoke: (_) =>
+                active?.savedRequestId == null ? null : WorkspaceActions.toggleFavorite(ref, active!.savedRequestId!),
+          ),
           _CancelIntent: CallbackAction<_CancelIntent>(
             onInvoke: (_) => active != null && active.isRunning ? tabs.cancel(active.id) : null,
           ),
@@ -307,6 +338,12 @@ class _StatusBar extends ConsumerWidget {
     final t = RqText.of(context);
     final c = color;
     final count = ref.watch(tabsProvider.select((s) => s.tabs.length));
+    final prefs = ref.watch(prefsProvider);
+    final proxy = switch (prefs.proxyMode) {
+      ProxyMode.none => null,
+      ProxyMode.system => 'system',
+      ProxyMode.manual => prefs.proxyHost.isEmpty ? null : '${prefs.proxyHost}:${prefs.proxyPort}',
+    };
     final style = t.caption.copyWith(fontSize: 11, color: c.faint);
     return Container(
       height: RqSize.statusBar,
@@ -322,6 +359,16 @@ class _StatusBar extends ConsumerWidget {
           Text('Local · no account', style: style),
           const SizedBox(width: RqSpace.l),
           Text('$count tab${count == 1 ? '' : 's'}', style: style),
+          if (!prefs.verifyTls) ...[
+            const SizedBox(width: RqSpace.l),
+            Icon(Icons.warning_amber_rounded, size: 12, color: c.danger),
+            const SizedBox(width: RqSpace.xs),
+            Text(
+              'TLS verification off',
+              style: style.copyWith(color: c.danger, fontWeight: FontWeight.w600),
+            ),
+          ],
+          if (proxy != null) ...[const SizedBox(width: RqSpace.l), Text('Proxy: $proxy', style: style)],
           const Spacer(),
           Text('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save', style: style),
         ],

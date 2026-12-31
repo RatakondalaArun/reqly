@@ -48,6 +48,16 @@ Collection import and export live next to it:
 
 Every exporter leaves secret values out unless `includeSecrets` is set. Fixtures are in `test/fixtures/`.
 
+Phase 6 additions:
+
+| Files | Notes |
+| --- | --- |
+| `src/chaining/json_path.dart` | `JsonPathLite`: `$`, `.key`, `['key']`, `[0]`. Wildcards and filters are refused. |
+| `src/chaining/extractor.dart` | `Extractor` rules on `RequestSpec.extractors` (JSON body, header, status, regex → variable, environment or globals, secret flag). `Extractors.apply` is pure. |
+| `src/codegen/code_generator.dart` | `CodeGenerator.resolve` masks every secret (request-local too) with `SecretPlaceholders`; `generate` writes cURL, fetch, Python `requests` or Go, turning placeholders into environment lookups. |
+| `src/diff/line_diff.dart` | Myers line diff with prefix and suffix trimming, hunks with folds, 50,000-line and edit limits; `canonicalJson`, `diffHeaders`. |
+| `src/model/proxy_settings.dart` | `ProxyConfig`: none, system (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`) or manual with bypass and Basic credentials. The executor keeps one client per TLS and proxy setting and records `ResponseData.proxy`. |
+
 Tests in `test/` run the real executor against an in-process `HttpServer`, so they need no network.
 
 ## reqly_ui
@@ -58,7 +68,9 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
   - Controls and labels: `RqButton`, `RqIconButton`, `RqSegmented`, `RqUnderlineTabs`, `RqTextField`, `RqVariableController` (colours `{{vars}}`, with unknown names in red).
   - Editors and layout: `RqKeyValueEditor`, `RqTabStrip`, `RqSplitPane` (resize with drag or the keyboard).
   - Overlays: `RqCommandPalette`, `RqToaster`, `RqDialog`.
-  - Data display: `RqCodeView` (virtualized, highlighted), `RqTreeRow`, `RqMethodBadge`, `RqStatusBadge`, `RqBanner`, `RqEmptyState`.
+  - Data display: `RqCodeView` (virtualized, highlighted), `RqTreeRow`, `RqMethodBadge`, `RqStatusBadge`, `RqBanner`, `RqEmptyState`, `RqDiffView` (virtualized unified diff), `RqStatBar` (run summary).
+  - Phase 6: `RqFuzzy` and ranked, sectioned palette results; `RqShortcutSheet`; `RqHotkeyRecorder`; `RqCompatReport` and `RqFileDropZone` (Phase 5).
+- `RqDialog` takes its `width` as the maximum width; Material 3 alone would cap it at 560.
 - **Fonts:** Inter and JetBrains Mono are bundled at weights 400, 500 and 600, under the SIL OFL (licences in `fonts/`).
 
 `RqToaster` sits above the Navigator, so it brings its own `Overlay` for its tooltips.
@@ -69,10 +81,12 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
 lib/
   main.dart            opens the DB, loads theme, active project and environment, secrets, then tabs
   platform/            macOS title bar (window_manager): hidden native bar, full-screen inset; Open/Save dialogs
-                       (file_selector) behind `FileAccess`
-  app.dart             MaterialApp.router; routes are screens (/, /environments, /settings); tabs are state
+                       (file_selector) behind `FileAccess`; global shortcut (hotkey_manager) behind `HotkeyService`
+  app.dart             MaterialApp.router; routes are screens (/, /environments, /settings, /runner); tabs are state;
+                       keeps the global shortcut in step with Settings
   data/db/             Drift schema v3 (9 tables, v1→v2→v3 migrations), generated database.g.dart
   data/secrets/        SecretStore (in-memory cache, change notifier) over the keychain or memory
+  data/settings/       AppPrefs: request defaults, proxy, global shortcut; stored as JSON under `prefs`
   data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
                        Environment (environments, variables of every scope, folder auth), Transfer (import a
                        Bundle in one transaction; build bundles for export)
@@ -89,8 +103,15 @@ lib/
                        drop, ⌥↑/⌥↓, tag filter); history list
     workspace/         actions shared by tree, menus and palette; folder picker; Move dialog
     import_export/     Import dialog (cURL and File tabs, preview, report, target project), Export dialog
-    palette/           command palette commands; cURL paste creates a request
-    settings/          theme and request defaults
+    palette/           command palette: search index over every project, favourites, open tabs, history, commands
+    settings/          theme, request defaults, TLS, proxy, global shortcut, shortcut sheet
+    chaining/          Extract tab; ExtractionService writes results through EnvironmentRepository (secrets to the
+                       keychain) and undoes them; the toast
+    codegen/           Generate code dialog; Copy as cURL uses the same generator
+    compare/           Compare dialog over the tab's last 5 responses (in memory); diffs over 200 KB use an isolate
+    runner/            RunnerController (one per folder or project, kept until quit) and the Runner screen. Each
+                       request is built with a chain read fresh from the database plus a run overlay of extracted
+                       values; nothing goes to history
 ```
 
 ### Ordering

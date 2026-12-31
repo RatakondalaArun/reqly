@@ -18,6 +18,11 @@ class RqPaletteItem {
     this.shortcut,
     this.section = 'Commands',
     this.keywords = '',
+    this.context,
+    this.starred = false,
+    this.tags = const [],
+    this.command = true,
+    this.searchOnly = false,
   });
 
   final String id;
@@ -33,6 +38,64 @@ class RqPaletteItem {
 
   /// Extra text matched by the filter but not shown.
   final String keywords;
+
+  /// Right-aligned text, such as the folder and project.
+  final String? context;
+  final bool starred;
+
+  /// Matched by `#tag` in the query.
+  final List<String> tags;
+
+  /// Shown for a `>` query. Requests, folders and history are not commands.
+  final bool command;
+
+  /// Hidden until something is typed (history, other projects).
+  final bool searchOnly;
+}
+
+/// Word-start fuzzy matching for the palette.
+abstract final class RqFuzzy {
+  static bool _wordStart(String s, int i) {
+    if (i == 0) return true;
+    final prev = s[i - 1];
+    final cur = s[i];
+    if (!RegExp('[A-Za-z0-9]').hasMatch(prev)) return true;
+    return prev.toLowerCase() == prev && cur.toUpperCase() == cur && cur.toLowerCase() != cur;
+  }
+
+  /// Scores [query] against [label]: 0 when it does not match. Letters must
+  /// appear in order, each starting a word or following the previous match
+  /// (`gu` finds "Get user"); a plain substring also matches, lower.
+  /// [hits] receives the matched character indexes.
+  static int score(String label, String query, [List<int>? hits]) {
+    final q = query.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+    if (q.isEmpty) return 1;
+    final lower = label.toLowerCase();
+    final found = <int>[];
+    var qi = 0;
+    var consecutive = 0;
+    var bonus = 0;
+    for (var i = 0; i < label.length && qi < q.length; i++) {
+      if (lower[i] != q[qi]) continue;
+      final follows = found.isNotEmpty && found.last == i - 1;
+      if (follows || _wordStart(label, i)) {
+        bonus += follows ? 2 + consecutive++ : 3;
+        if (!follows) consecutive = 0;
+        found.add(i);
+        qi++;
+      }
+    }
+    if (qi == q.length) {
+      hits?.addAll(found);
+      return 100 + bonus - (label.length ~/ 8) + (found.first == 0 ? 5 : 0);
+    }
+    final at = lower.indexOf(query.trim().toLowerCase());
+    if (at >= 0 && query.trim().isNotEmpty) {
+      hits?.addAll([for (var i = at; i < at + query.trim().length; i++) i]);
+      return 50 - (label.length ~/ 8);
+    }
+    return 0;
+  }
 }
 
 /// Keyboard-first command palette.
@@ -70,14 +133,41 @@ class RqCommandPalette extends StatefulWidget {
     transitionBuilder: (context, anim, _, child) => FadeTransition(opacity: anim, child: child),
   );
 
-  /// Simple subsequence-aware filter: every word must occur somewhere.
-  static bool matches(RqPaletteItem item, String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    final hay = '${item.label} ${item.detail ?? ''} ${item.method ?? ''} ${item.section} ${item.keywords}'
-        .toLowerCase();
-    return q.split(RegExp(r'\s+')).every(hay.contains);
+  /// Items shown in each section at most, so a long history stays quick.
+  static const int sectionLimit = 40;
+
+  /// How well [item] matches [query]; 0 hides it. `#tag` words must be tags
+  /// of the item; a leading `>` keeps commands only.
+  static int rank(RqPaletteItem item, String query, [List<int>? hits]) {
+    var q = query.trim();
+    if (q.startsWith('>')) {
+      if (!item.command) return 0;
+      q = q.substring(1).trim();
+    }
+    final words = q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final tagWords = [
+      for (final w in words)
+        if (w.startsWith('#') && w.length > 1) w.substring(1).toLowerCase(),
+    ];
+    if (tagWords.isNotEmpty) {
+      final tags = item.tags.map((t) => t.toLowerCase()).toList();
+      if (!tagWords.every((w) => tags.any((t) => t.startsWith(w)))) return 0;
+    }
+    final text = words.where((w) => !w.startsWith('#')).join(' ');
+    if (text.isEmpty) {
+      if (item.searchOnly && tagWords.isEmpty && !query.trim().startsWith('>')) return 0;
+      return 1 + (item.starred ? 1 : 0);
+    }
+    final s = RqFuzzy.score(item.label, text, hits);
+    if (s > 0) return s + (item.starred ? 10 : 0);
+    final hay =
+        '${item.detail ?? ''} ${item.method ?? ''} ${item.context ?? ''} ${item.keywords} ${item.tags.join(' ')}'
+            .toLowerCase();
+    return text.toLowerCase().split(' ').every(hay.contains) ? 10 + (item.starred ? 10 : 0) : 0;
   }
+
+  /// Back-compat helper: whether [item] is shown for [query].
+  static bool matches(RqPaletteItem item, String query) => rank(item, query) > 0;
 
   @override
   State<RqCommandPalette> createState() => _RqCommandPaletteState();
@@ -92,10 +182,32 @@ class _RqCommandPaletteState extends State<RqCommandPalette> {
   final _scroll = ScrollController();
   int _selected = 0;
 
+  final Map<String, List<int>> _hits = {};
+
+  /// Items grouped by section in first-appearance order; best match first
+  /// within each section when there is a query.
   List<RqPaletteItem> get _visible {
     final q = _controller.text;
     final lead = widget.leadingFor?.call(q);
-    return [?lead, if (lead == null || q.length < 200) ...widget.items.where((i) => RqCommandPalette.matches(i, q))];
+    _hits.clear();
+    if (lead != null && q.length >= 200) return [lead];
+    final sections = <String, List<(RqPaletteItem, int, int)>>{};
+    var order = 0;
+    for (final item in widget.items) {
+      final hits = <int>[];
+      final r = RqCommandPalette.rank(item, q, hits);
+      if (r == 0) continue;
+      if (hits.isNotEmpty) _hits[item.id] = hits;
+      (sections[item.section] ??= []).add((item, r, order++));
+    }
+    final typed = q.trim().isNotEmpty;
+    return [
+      ?lead,
+      for (final list in sections.values)
+        ...((typed ? (list..sort((a, b) => b.$2 != a.$2 ? b.$2 - a.$2 : a.$3 - b.$3)) : list)
+            .take(RqCommandPalette.sectionLimit)
+            .map((e) => e.$1)),
+    ];
   }
 
   @override
@@ -173,6 +285,7 @@ class _RqCommandPaletteState extends State<RqCommandPalette> {
       rows.add(
         _PaletteRow(
           item: item,
+          hits: _hits[item.id] ?? const [],
           selected: i == selected,
           onTap: () => _run(item),
           onHover: () => setState(() => _selected = i),
@@ -286,9 +399,16 @@ class _RqCommandPaletteState extends State<RqCommandPalette> {
 }
 
 class _PaletteRow extends StatelessWidget {
-  const _PaletteRow({required this.item, required this.selected, required this.onTap, required this.onHover});
+  const _PaletteRow({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+    required this.onHover,
+    this.hits = const [],
+  });
 
   final RqPaletteItem item;
+  final List<int> hits;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onHover;
@@ -321,8 +441,16 @@ class _PaletteRow extends StatelessWidget {
                       ? RqMethodBadge(item.method!, width: null)
                       : Icon(item.icon ?? Icons.bolt_outlined, size: 16, color: selected ? c.accent : c.muted),
                 ),
+                if (item.starred) ...[
+                  Icon(Icons.star_rounded, size: 14, color: c.warning),
+                  const SizedBox(width: RqSpace.xs),
+                ],
                 Flexible(
-                  child: Text(item.label, style: t.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Text.rich(
+                    _highlight(item.label, hits, t.body, t.body.copyWith(color: c.accent, fontWeight: FontWeight.w700)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 if (item.detail != null) ...[
                   const SizedBox(width: RqSpace.m),
@@ -336,7 +464,19 @@ class _PaletteRow extends StatelessWidget {
                   ),
                 ] else
                   const Spacer(),
-                if (item.shortcut != null) RqKbd(item.shortcut!),
+                if (item.context != null) ...[
+                  const SizedBox(width: RqSpace.m),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 200),
+                    child: Text(
+                      item.context!,
+                      style: t.caption.copyWith(color: c.faint),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                if (item.shortcut != null) ...[const SizedBox(width: RqSpace.s), RqKbd(item.shortcut!)],
               ],
             ),
           ),
@@ -344,4 +484,21 @@ class _PaletteRow extends StatelessWidget {
       ),
     );
   }
+}
+
+TextSpan _highlight(String text, List<int> hits, TextStyle base, TextStyle hit) {
+  if (hits.isEmpty) return TextSpan(text: text, style: base);
+  final set = hits.toSet();
+  final spans = <TextSpan>[];
+  var i = 0;
+  while (i < text.length) {
+    final on = set.contains(i);
+    var j = i;
+    while (j < text.length && set.contains(j) == on) {
+      j++;
+    }
+    spans.add(TextSpan(text: text.substring(i, j), style: on ? hit : base));
+    i = j;
+  }
+  return TextSpan(children: spans);
 }

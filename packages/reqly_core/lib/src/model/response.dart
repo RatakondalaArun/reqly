@@ -128,6 +128,7 @@ class ResponseData {
     required this.redirects,
     required this.finalUri,
     required this.method,
+    this.proxy,
   });
 
   final int statusCode;
@@ -144,6 +145,9 @@ class ResponseData {
   final List<RedirectHop> redirects;
   final Uri finalUri;
   final HttpMethod method;
+
+  /// `host:port` of the proxy the last hop went through, or null when direct.
+  final String? proxy;
 
   /// Decoded body size.
   int get bodyBytes => body.length;

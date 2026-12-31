@@ -5,26 +5,104 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/db/database.dart';
 import '../../data/repositories/environment_repository.dart';
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../codegen/codegen_dialog.dart';
 import '../environments/environment_actions.dart';
 import '../import_export/export_dialog.dart';
 import '../import_export/import_dialog.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
+import '../runner/runner_page.dart';
+import '../shell/shortcut_map.dart';
 import '../sidebar/project_switcher.dart';
 import '../workspace/workspace_actions.dart';
 
-/// Opens the command palette with every command and saved request.
-Future<void> openPalette(BuildContext context, WidgetRef ref) {
+/// Opens the command palette: global search over favourites, requests and
+/// folders in every project, history and commands.
+Future<void> openPalette(BuildContext context, WidgetRef ref) async {
   final tabs = ref.read(tabsProvider.notifier);
   final active = ref.read(activeTabProvider);
-  final tree = ref.read(workspaceTreeProvider).value;
   final theme = ref.read(themeModeProvider.notifier);
+  final project = ref.read(projectIdProvider);
+  final index = await ref.read(workspaceRepositoryProvider).searchIndex();
+  final history = ref.read(historyProvider).value ?? const <HistoryEntry>[];
+  if (!context.mounted) return;
+
+  Future<void> openRequest(SearchRequest r) async {
+    if (r.row.projectId != ref.read(projectIdProvider)) {
+      await WorkspaceActions.switchProject(ref, r.row.projectId);
+    }
+    tabs.openSaved(WorkspaceRepository.specOf(r.row));
+  }
+
+  String where(SearchRequest r) =>
+      [if (r.folderPath.isNotEmpty) r.folderPath, if (r.row.projectId != project) r.projectName].join(' · ');
+
+  RqPaletteItem requestItem(SearchRequest r, String section, {bool searchOnly = true}) => RqPaletteItem(
+    id: '$section-${r.row.id}',
+    label: r.row.name,
+    method: r.row.method,
+    detail: r.row.url,
+    context: where(r),
+    section: section,
+    starred: r.row.favorite,
+    tags: r.tags,
+    command: false,
+    searchOnly: searchOnly,
+    onSelect: () => openRequest(r),
+  );
+
+  final openIds = {for (final t in ref.read(tabsProvider).tabs) ?t.savedRequestId};
+  final searchItems = <RqPaletteItem>[
+    for (final r in index.requests.where((r) => r.row.favorite)) requestItem(r, 'Favourites', searchOnly: false),
+    for (final r in index.requests.where((r) => openIds.contains(r.row.id) && !r.row.favorite))
+      requestItem(r, 'Open tabs', searchOnly: false),
+    for (final r in index.requests.where((r) => !r.row.favorite && !openIds.contains(r.row.id)))
+      requestItem(r, 'Requests'),
+    for (final f in index.folders)
+      RqPaletteItem(
+        id: 'folder-${f.row.id}',
+        label: f.row.name,
+        icon: Icons.folder_outlined,
+        context: [if (f.parentPath.isNotEmpty) f.parentPath, if (f.row.projectId != project) f.projectName].join(' · '),
+        section: 'Folders',
+        command: false,
+        searchOnly: true,
+        onSelect: () => WorkspaceActions.revealFolder(ref, f.row.projectId, f.row.id),
+      ),
+    for (final f in index.folders.where((f) => f.row.projectId == project))
+      RqPaletteItem(
+        id: 'run-folder-${f.row.id}',
+        label: 'Run ${f.row.name}…',
+        icon: Icons.play_circle_outline,
+        context: f.parentPath,
+        section: 'Run',
+        keywords: 'runner run folder',
+        searchOnly: true,
+        onSelect: () => openRunner(context, folderId: f.row.id),
+      ),
+    for (final h in history)
+      RqPaletteItem(
+        id: 'history-${h.id}',
+        label: h.url.replaceFirst(RegExp(r'^[a-zA-Z]+://'), ''),
+        method: h.method,
+        context: _ago(DateTime.fromMillisecondsSinceEpoch(h.createdAt)),
+        section: 'History',
+        command: false,
+        searchOnly: true,
+        onSelect: () {
+          final spec = HistoryRepository.specOf(h);
+          tabs.newTab(spec.copyWith(id: newId(), origin: RequestOrigin.history));
+        },
+      ),
+  ];
 
   final items = <RqPaletteItem>[
+    ...searchItems,
     RqPaletteItem(
       id: 'new',
       label: 'New request',
@@ -90,6 +168,14 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
         },
       ),
       RqPaletteItem(
+        id: 'codegen',
+        label: 'Generate code…',
+        icon: Icons.code,
+        shortcut: '⌥⌘C',
+        keywords: 'snippet javascript fetch python requests go curl export',
+        onSelect: () => showCodegenDialog(context, active.spec),
+      ),
+      RqPaletteItem(
         id: 'close',
         label: 'Close tab',
         icon: Icons.close,
@@ -153,6 +239,14 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       section: 'Actions',
       keywords: 'postman openapi swagger curl file collection environment reqly',
       onSelect: () => showImportDialog(context),
+    ),
+    RqPaletteItem(
+      id: 'run-project',
+      label: 'Run project…',
+      icon: Icons.play_circle_outline,
+      section: 'Actions',
+      keywords: 'runner collection run all requests',
+      onSelect: () => openRunner(context, projectId: ref.read(projectIdProvider)),
     ),
     RqPaletteItem(
       id: 'export-project',
@@ -222,18 +316,27 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       section: 'Go to',
       onSelect: () => context.go('/settings'),
     ),
-    if (tree != null)
-      for (final r in tree.allRequests)
-        RqPaletteItem(
-          id: 'req-${r.id}',
-          label: r.name,
-          method: r.method,
-          detail: r.url,
-          section: 'Requests',
-          onSelect: () => tabs.openSaved(WorkspaceRepository.specOf(r)),
-        ),
+    RqPaletteItem(
+      id: 'shortcuts',
+      label: 'Keyboard shortcuts',
+      icon: Icons.keyboard_outlined,
+      shortcut: '⌘/',
+      section: 'Go to',
+      keywords: 'keys hotkeys help',
+      onSelect: () => showShortcutSheet(context),
+    ),
+    if (active?.savedRequestId case final id?)
+      RqPaletteItem(
+        id: 'favourite',
+        label: active!.spec.favorite ? 'Remove from favourites' : 'Add to favourites',
+        icon: Icons.star_outline_rounded,
+        shortcut: '⇧⌘F',
+        keywords: 'star pin',
+        onSelect: () => WorkspaceActions.toggleFavorite(ref, id),
+      ),
   ];
 
+  if (!context.mounted) return;
   return RqCommandPalette.show(
     context,
     items: items,
@@ -251,4 +354,12 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       return RequestActions.createFromCurl(context, ref, text);
     },
   );
+}
+
+String _ago(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inHours < 1) return '${d.inMinutes} min ago';
+  if (d.inDays < 1) return '${d.inHours} h ago';
+  return '${d.inDays} d ago';
 }

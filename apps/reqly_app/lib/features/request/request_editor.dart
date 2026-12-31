@@ -10,6 +10,8 @@ import '../../data/db/database.dart' show Collection;
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../chaining/extract_editor.dart';
+import '../codegen/codegen_dialog.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../variables/variables_editor.dart';
 import '../workspace/workspace_actions.dart';
@@ -24,7 +26,7 @@ List<KeyValue> fromRows(List<RqKvRow> rows) => [
   for (final r in rows) KeyValue(id: r.id, key: r.key, value: r.value, enabled: r.enabled),
 ];
 
-enum RequestSection { params, headers, body, auth, vars, settings }
+enum RequestSection { params, headers, body, auth, vars, extract, settings }
 
 /// Lets shortcuts focus the URL field of the active tab.
 final urlFocusNode = FocusNode(debugLabel: 'url');
@@ -108,6 +110,11 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                 badge: spec.auth is InheritAuth || spec.auth is NoAuth ? null : spec.auth.type,
               ),
               RqSegment(RequestSection.vars, 'Vars', badge: varCount > 0 ? '$varCount' : null),
+              RqSegment(
+                RequestSection.extract,
+                'Extract',
+                badge: spec.extractors.isEmpty ? null : '${spec.extractors.length}',
+              ),
               const RqSegment(RequestSection.settings, 'Settings'),
             ],
             value: _section,
@@ -185,6 +192,12 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                       style: RqText.of(context).caption,
                     ),
                   ],
+                ),
+              ),
+              RequestSection.extract => _scroll(
+                ExtractEditor(
+                  rules: spec.extractors,
+                  onChanged: (rules) => update((s) => s.copyWith(extractors: rules)),
                 ),
               ),
               RequestSection.settings => _scroll(
@@ -374,7 +387,16 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
               ),
             ),
           ),
-          const SizedBox(width: RqSpace.m),
+          const SizedBox(width: RqSpace.s),
+          if (!tab.isQuick) ...[
+            RqIconButton(
+              icon: tab.spec.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+              tooltip: tab.spec.favorite ? 'Remove from favourites (⇧⌘F)' : 'Add to favourites (⇧⌘F)',
+              color: tab.spec.favorite ? RqColors.of(context).warning : null,
+              onPressed: () => WorkspaceActions.toggleFavorite(ref, tab.savedRequestId!),
+            ),
+            const SizedBox(width: RqSpace.s),
+          ],
           if (tab.isRunning)
             RqButton(
               label: 'Cancel',
@@ -397,6 +419,12 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
             icon: tab.dirty ? Icons.circle : Icons.bookmark_border,
             tooltip: tab.isQuick ? 'Save to workspace (⌘S)' : 'Save changes (⌘S)',
             onPressed: tab.isQuick || tab.dirty ? () => RequestActions.save(context, ref, tab.id) : null,
+          ),
+          const SizedBox(width: RqSpace.xs),
+          RqIconButton(
+            icon: Icons.code,
+            tooltip: 'Generate code (⌥⌘C)',
+            onPressed: () => showCodegenDialog(context, tab.spec),
           ),
           if (spec.url.isEmpty) ...[
             const SizedBox(width: RqSpace.s),

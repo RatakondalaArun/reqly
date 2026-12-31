@@ -123,6 +123,7 @@ class SecretStore extends ChangeNotifier {
   static String variableKey(String variableId) => 'reqly/var/$variableId';
   static String requestKey(String requestId) => 'reqly/req/$requestId';
   static String tabKey(String tabId) => 'reqly/tab/$tabId';
+  static const String proxyKey = 'reqly/proxy';
 
   /// Loads every value. On failure the store is marked unavailable.
   Future<void> load() async {

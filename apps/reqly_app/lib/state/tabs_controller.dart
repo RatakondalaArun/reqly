@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reqly_core/reqly_core.dart';
 
 import '../data/repositories/repositories.dart';
+import '../features/chaining/extraction.dart';
 import 'providers.dart';
 
 /// What the response panel shows for a tab.
@@ -32,6 +33,17 @@ final class RunDone extends RunState {
 }
 
 /// One open request.
+/// A response kept in a tab's memory for Compare.
+class ResponseSnapshot {
+  const ResponseSnapshot(this.seq, this.at, this.response, this.elapsed);
+
+  /// 1, 2, 3… within the tab.
+  final int seq;
+  final DateTime at;
+  final ResponseData response;
+  final Duration elapsed;
+}
+
 class RequestTab {
   const RequestTab({
     required this.id,
@@ -40,7 +52,11 @@ class RequestTab {
     this.savedSnapshot,
     this.run = const RunIdle(),
     this.warnings = const [],
+    this.responses = const [],
   });
+
+  /// How many responses a tab keeps for Compare.
+  static const keptResponses = 5;
 
   final String id;
   final RequestSpec spec;
@@ -52,6 +68,9 @@ class RequestTab {
   final RequestSpec? savedSnapshot;
   final RunState run;
   final List<String> warnings;
+
+  /// The last [keptResponses] successful responses, oldest first. In memory only.
+  final List<ResponseSnapshot> responses;
 
   bool get isQuick => savedRequestId == null;
 
@@ -69,6 +88,7 @@ class RequestTab {
     RequestSpec? savedSnapshot,
     RunState? run,
     List<String>? warnings,
+    List<ResponseSnapshot>? responses,
   }) => RequestTab(
     id: id,
     spec: spec ?? this.spec,
@@ -76,6 +96,7 @@ class RequestTab {
     savedSnapshot: savedSnapshot ?? this.savedSnapshot,
     run: run ?? this.run,
     warnings: warnings ?? this.warnings,
+    responses: responses ?? this.responses,
   );
 }
 
@@ -244,12 +265,14 @@ class TabsController extends Notifier<TabsState> {
                 collectionId: stored.collectionId,
                 clearCollection: stored.collectionId == null,
                 tags: stored.tags,
+                favorite: stored.favorite,
               ),
               savedSnapshot: (t.savedSnapshot ?? stored).copyWith(
                 name: stored.name,
                 collectionId: stored.collectionId,
                 clearCollection: stored.collectionId == null,
                 tags: stored.tags,
+                favorite: stored.favorite,
               ),
             )
           else
@@ -289,10 +312,44 @@ class TabsController extends Notifier<TabsState> {
     final outcome = await ref.read(executorProvider).execute(resolved, cancel: cancel);
     if (!ref.mounted) return;
     if (tab(id) != null) {
-      _replace(id, (t) => t.copyWith(run: RunDone(outcome, resolved)), persist: false);
+      _replace(id, (t) {
+        var responses = t.responses;
+        if (outcome case ExecutionSuccess(:final response, :final elapsed)) {
+          final seq = (responses.lastOrNull?.seq ?? 0) + 1;
+          responses = [
+            ...responses.skip(responses.length >= RequestTab.keptResponses ? 1 : 0),
+            ResponseSnapshot(seq, DateTime.now(), response, elapsed),
+          ];
+        }
+        return t.copyWith(run: RunDone(outcome, resolved), responses: responses);
+      }, persist: false);
     }
     if (outcome case ExecutionFailure(error: ExecutionError(kind: ExecutionErrorKind.cancelled))) return;
     await ref.read(historyRepositoryProvider).add(spec, outcome, savedRequestId: t.savedRequestId);
+    if (outcome case ExecutionSuccess(:final response) when response.statusCode < 400) {
+      await _extract(spec, response);
+    }
+  }
+
+  /// Runs the request's extract rules and saves what they found.
+  Future<void> _extract(RequestSpec spec, ResponseData response) async {
+    if (!spec.extractors.any((e) => e.active)) return;
+    final results = Extractors.apply(
+      spec.extractors,
+      status: response.statusCode,
+      headers: response.headers,
+      body: await responseText(response),
+    );
+    if (results.isEmpty || !ref.mounted) return;
+    final env = ref.read(activeEnvironmentProvider);
+    final outcome = await ref
+        .read(extractionServiceProvider)
+        .apply(
+          results,
+          projectId: ref.read(projectIdProvider),
+          environment: env == null ? null : (id: env.environment.id, name: env.environment.name),
+        );
+    if (ref.mounted) ref.read(extractionEventProvider.notifier).emit(outcome);
   }
 
   void cancel(String id) {

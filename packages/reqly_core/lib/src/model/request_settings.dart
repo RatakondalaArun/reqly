@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import 'json.dart';
+import 'proxy_settings.dart';
 
 /// Per-request transport settings. A null field inherits the app default.
 @immutable
@@ -38,6 +39,7 @@ class RequestSettings {
     verifyTls: verifyTls ?? defaults.verifyTls,
     maxInMemoryBytes: defaults.maxInMemoryBytes,
     maxBodyBytes: defaults.maxBodyBytes,
+    proxy: defaults.proxy,
   );
 
   Map<String, Object?> toJson() => {
@@ -69,6 +71,7 @@ class EffectiveSettings {
     this.verifyTls = true,
     this.maxInMemoryBytes = 20 * 1024 * 1024,
     this.maxBodyBytes = 500 * 1024 * 1024,
+    this.proxy = const NoProxy(),
   });
 
   final Duration timeout;
@@ -81,4 +84,40 @@ class EffectiveSettings {
 
   /// Bodies larger than this abort the request with a `tooLarge` error.
   final int maxBodyBytes;
+
+  /// Applies to every request; not set per request.
+  final ProxyConfig proxy;
+
+  EffectiveSettings copyWith({
+    Duration? timeout,
+    bool? followRedirects,
+    int? maxRedirects,
+    bool? verifyTls,
+    int? maxInMemoryBytes,
+    int? maxBodyBytes,
+    ProxyConfig? proxy,
+  }) => EffectiveSettings(
+    timeout: timeout ?? this.timeout,
+    followRedirects: followRedirects ?? this.followRedirects,
+    maxRedirects: maxRedirects ?? this.maxRedirects,
+    verifyTls: verifyTls ?? this.verifyTls,
+    maxInMemoryBytes: maxInMemoryBytes ?? this.maxInMemoryBytes,
+    maxBodyBytes: maxBodyBytes ?? this.maxBodyBytes,
+    proxy: proxy ?? this.proxy,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is EffectiveSettings &&
+      other.timeout == timeout &&
+      other.followRedirects == followRedirects &&
+      other.maxRedirects == maxRedirects &&
+      other.verifyTls == verifyTls &&
+      other.maxInMemoryBytes == maxInMemoryBytes &&
+      other.maxBodyBytes == maxBodyBytes &&
+      other.proxy == proxy;
+
+  @override
+  int get hashCode =>
+      Object.hash(timeout, followRedirects, maxRedirects, verifyTls, maxInMemoryBytes, maxBodyBytes, proxy);
 }
