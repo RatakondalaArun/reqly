@@ -478,10 +478,12 @@ void main() {
 
   testWidgets('RqLogo keeps the R proportions and is labelled', (tester) async {
     final handle = tester.ensureSemantics();
-    await tester.pumpWidget(_app(const Center(child: RqLogo(size: 40))));
+    await tester.pumpWidget(_app(const Center(child: RqLogo(size: 40, tile: false))));
     final size = tester.getSize(find.byType(CustomPaint).last);
     expect(size.height, 40);
     expect(size.width, closeTo(40 * 318 / 424, 0.01));
+    await tester.pumpWidget(_app(const Center(child: RqLogo(size: 40))));
+    expect(tester.getSize(find.byType(CustomPaint).last), const Size.square(40));
     expect(find.bySemanticsLabel('Reqly'), findsOneWidget);
     handle.dispose();
   });

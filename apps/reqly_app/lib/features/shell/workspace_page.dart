@@ -259,12 +259,11 @@ class _TitleBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = RqColors.of(context);
     final t = RqText.of(context);
     final mode = ref.watch(themeModeProvider);
     return AppTitleBar(
       children: [
-        RqLogo(size: 15, color: c.accent),
+        const RqLogo(size: 18),
         const SizedBox(width: RqSpace.s),
         Text('Reqly', style: t.bodyStrong),
         const SizedBox(width: RqSpace.xl),

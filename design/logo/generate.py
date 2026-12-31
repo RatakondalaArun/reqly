@@ -7,7 +7,8 @@ Outputs:
   design/logo/reqly-icon.svg       app icon on the macOS grid (824 px tile, shadow)
   design/logo/reqly-icon-flat.svg  full-bleed tile, no shadow (Windows, Linux, small sizes)
   design/logo/reqly-mark.svg       the R alone, indigo, on transparent
-  --assets: the macOS AppIcon set, windows/runner/resources/app_icon.ico and packaging/linux/reqly.png,
+  --assets: the macOS AppIcon set, windows/runner/resources/app_icon.ico, packaging/linux/reqly.png and the
+            Linux window icon (linux/runner/resources/reqly.png),
             for the app and for the reqly_ui gallery
 
 The R is also drawn in Flutter by RqLogo (packages/reqly_ui); keep the two in step.
@@ -108,6 +109,7 @@ def assets():
                     pngs.append((p, size))
                 write_ico(pngs, ico)
     render(flat, 256, os.path.join(ROOT, 'packaging/linux/reqly.png'))
+    render(flat, 256, os.path.join(ROOT, 'apps/reqly_app/linux/runner/resources/reqly.png'))
 
 
 if __name__ == '__main__':
