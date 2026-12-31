@@ -71,6 +71,22 @@ cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter run -d macos   # or wind
 Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make check` (format, analyze, all tests),
 `make build`, `make gallery`. Run `make` to list every target.
 
+On Linux, install the build dependencies first:
+`sudo apt-get install ninja-build clang cmake pkg-config libgtk-3-dev libsecret-1-dev libkeybinder-3.0-dev`.
+
+More targets:
+
+- `make integration` runs the end-to-end flows in the real app.
+- `make perf` runs the frame-timing tests on 5,000 requests and a 20 MB body.
+- `make bench` measures start-up time and memory.
+- `make dmg` builds a macOS disk image.
+
+## Install
+
+Releases come from GitHub Actions: a macOS `.dmg`; a Windows installer and a portable `.zip`; and a Linux `.deb`,
+AppImage and `.tar.gz`. CI builds and tests every push on macOS, Windows and Linux. See
+[docs/RELEASING.md](docs/RELEASING.md) for making a release and for the optional signing secrets.
+
 ## Repository
 
 | Path | What |
@@ -79,7 +95,10 @@ Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make chec
 | `packages/reqly_core` | Pure Dart engine: models, variables, HTTP, cURL, Postman, OpenAPI and Reqly import/export |
 | `packages/reqly_ui` | Design system: tokens, theme, widgets. Run `example/` for a gallery. |
 | `design/` | Approved UI prototype and design tokens |
-| `docs/` | Plan, architecture, progress |
+| `docs/` | Plan, architecture, progress, error messages, releasing |
+| `packaging/` | Disk image, Windows installer and Linux package scripts |
+| `.github/workflows/` | CI (`ci.yml`) and release installers (`release.yml`) |
+| `tool/` | `bench.dart`: start-up and memory benchmark |
 
 ## Security
 
@@ -96,7 +115,15 @@ Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make chec
 - The proxy password is kept in the keychain, never in the database.
 - Credentials are not forwarded on redirects to another host.
 - History keeps `{{variables}}`, not their values.
-- Secret values are stored in the system keychain (macOS Keychain, Windows Credential Manager, libsecret), never
-  in the Reqly database. They are masked on screen and in autocomplete.
+- Secret values are stored by the system, never in the Reqly database:
+  - macOS: Keychain.
+  - Linux: libsecret.
+  - Windows: a file encrypted with DPAPI for the signed-in user, `flutter_secure_storage.dat` in the app data
+    folder. This is not Credential Manager. If the file cannot be decrypted (another user profile or computer),
+    it is deleted, and Reqly shows a banner listing how many secret values are missing.
+- Secret values are masked on screen and in autocomplete.
+- No error message includes a password from the URL or the proxy settings (see `docs/ERRORS.md`).
+- Response bodies over 20 MB are kept in temporary files that are deleted when no tab or runner row needs them,
+  on quit, and at the next launch.
 
 Fonts: Inter and JetBrains Mono, both under the SIL Open Font License (see `packages/reqly_ui/fonts/`).

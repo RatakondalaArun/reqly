@@ -2,10 +2,16 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
-/// `⌘` on macOS, `Ctrl+` elsewhere; `⇧` and `⌥` likewise.
+/// `⌘` on macOS, `Ctrl+` elsewhere; `⇧`, `⌥` and `↵` likewise. Every
+/// shortcut shown to a person goes through this.
 String keys(String mac) {
   if (defaultTargetPlatform == TargetPlatform.macOS) return mac;
-  return mac.replaceAll('⇧', 'Shift+').replaceAll('⌥', 'Alt+').replaceAll('⌘', 'Ctrl+').replaceAll('⌃', 'Ctrl+');
+  return mac
+      .replaceAll('⇧', 'Shift+')
+      .replaceAll('⌥', 'Alt+')
+      .replaceAll('⌘', 'Ctrl+')
+      .replaceAll('⌃', 'Ctrl+')
+      .replaceAll('↵', 'Enter');
 }
 
 /// Every keyboard shortcut, for the sheet (⌘/), Settings and search.
@@ -17,6 +23,7 @@ List<RqShortcutGroup> shortcutGroups() => [
     RqShortcut('Keyboard shortcuts', keys('⌘/')),
     RqShortcut('Switch environment', keys('⌘E')),
     RqShortcut('Manage environments', keys('⇧⌘E')),
+    const RqShortcut('Next / previous area of the window', 'F6 / Shift+F6'),
   ]),
   RqShortcutGroup('Request', [
     RqShortcut('Send', keys('⌘↵')),

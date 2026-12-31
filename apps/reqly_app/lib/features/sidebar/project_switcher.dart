@@ -8,6 +8,7 @@ import '../../state/providers.dart';
 import '../import_export/export_dialog.dart';
 import '../import_export/import_dialog.dart';
 import '../runner/runner_page.dart';
+import '../shell/shortcut_map.dart';
 import '../workspace/workspace_actions.dart';
 
 /// A square with the project's initial, in a colour picked from its id.
@@ -63,7 +64,7 @@ class ProjectSwitcher extends ConsumerWidget {
         RqMenuItem('New project…', () => WorkspaceActions.newProject(context, ref), icon: Icons.add),
         RqMenuItem('Manage projects…', () => ManageProjectsDialog.show(context), icon: Icons.tune),
         const RqMenuDivider(),
-        RqMenuItem('Import…', () => showImportDialog(context), icon: Icons.download_outlined, shortcut: '⌘O'),
+        RqMenuItem('Import…', () => showImportDialog(context), icon: Icons.download_outlined, shortcut: keys('⌘O')),
         if (current != null)
           RqMenuItem(
             'Run project…',

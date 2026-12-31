@@ -464,4 +464,15 @@ void main() {
     expect(find.text('Copy JSON'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('code document indexes lines and folds like the line-based version', () {
+    const text = '{\r\n  "a": [\n    1,\n    "}"\n  ],\n  "b": {}\n}';
+    final doc = RqCodeDocument.build(text, foldable: true);
+    final lines = text.split('\n').map((l) => l.replaceAll('\r', '')).toList();
+    expect(doc.lineCount, lines.length);
+    expect([for (var i = 0; i < doc.lineCount; i++) doc.line(i)], lines);
+    expect({for (final i in doc.foldStarts) i: doc.foldEnd(i)}, computeFoldRanges(lines));
+    expect(doc.longestLine, '  "a": ['.length + 1); // the \r counts toward width
+    expect(RqCodeDocument.build('').lineCount, 1);
+  });
 }

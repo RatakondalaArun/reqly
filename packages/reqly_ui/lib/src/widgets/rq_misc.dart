@@ -6,6 +6,7 @@ import '../tokens/rq_colors.dart';
 import '../tokens/rq_tokens.dart';
 import 'rq_badges.dart';
 import 'rq_button.dart';
+import 'rq_focus.dart';
 import 'rq_tags.dart';
 
 /// Row in the sidebar tree: folder or request.
@@ -29,6 +30,8 @@ class RqTreeRow extends StatefulWidget {
     this.dropTarget = false,
     this.dimmed = false,
     this.focusNode,
+    this.focused = false,
+    this.semanticLabel,
     this.starred = false,
   });
 
@@ -68,6 +71,13 @@ class RqTreeRow extends StatefulWidget {
   /// Faded: this row is being dragged.
   final bool dimmed;
   final FocusNode? focusNode;
+
+  /// What a screen reader says, such as "Login, POST request, 3 of 5". By
+  /// default the method and label.
+  final String? semanticLabel;
+
+  /// Draws the focus ring: the tree has keyboard focus and this is its current row.
+  final bool focused;
 
   @override
   State<RqTreeRow> createState() => _RqTreeRowState();
@@ -145,7 +155,7 @@ class _RqTreeRowState extends State<RqTreeRow> {
       button: true,
       selected: widget.selected,
       expanded: widget.expanded,
-      label: widget.method == null ? widget.label : '${widget.method} ${widget.label}',
+      label: widget.semanticLabel ?? (widget.method == null ? widget.label : '${widget.method} ${widget.label}'),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = true),
@@ -153,96 +163,104 @@ class _RqTreeRowState extends State<RqTreeRow> {
         child: GestureDetector(
           onTap: widget.editing ? null : (widget.onTap ?? widget.onToggle),
           onSecondaryTapDown: widget.onContextMenu == null ? null : (d) => widget.onContextMenu!(d.globalPosition),
-          child: Opacity(
-            opacity: widget.dimmed ? 0.35 : 1,
-            child: Container(
-              height: 28,
-              margin: const EdgeInsets.symmetric(horizontal: RqSpace.s),
-              padding: EdgeInsets.only(left: RqSpace.s + widget.depth * 14.0, right: RqSpace.xs),
-              decoration: BoxDecoration(
-                color: widget.selected || widget.dropTarget
-                    ? c.accentSoft
-                    : (_hover ? c.text.withValues(alpha: 0.05) : Colors.transparent),
-                borderRadius: RqRadius.mAll,
-                border: Border.all(color: widget.dropTarget ? c.accent : Colors.transparent, width: 1.5),
-              ),
-              child: Row(
-                children: [
-                  if (widget.expanded != null)
-                    GestureDetector(
-                      onTap: widget.onToggle,
-                      child: Icon(
-                        widget.expanded! ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
-                        size: 16,
-                        color: c.faint,
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 4),
-                  const SizedBox(width: RqSpace.xs),
-                  if (widget.method != null)
-                    RqMethodBadge(widget.method!, width: 40, fontSize: 10.5)
-                  else if (widget.icon != null) ...[
-                    Icon(widget.icon, size: 15, color: c.muted),
-                    const SizedBox(width: RqSpace.s),
-                  ],
-                  if (widget.editing && _edit != null)
-                    Expanded(
-                      child: Focus(
-                        canRequestFocus: false,
-                        skipTraversal: true,
-                        onKeyEvent: (node, event) {
-                          if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
-                            _finish(null);
-                            return KeyEventResult.handled;
-                          }
-                          return KeyEventResult.ignored;
-                        },
-                        child: SizedBox(
-                          height: 22,
-                          child: TextField(
-                            controller: _edit,
-                            focusNode: _editFocus,
-                            style: labelStyle.copyWith(color: c.text),
-                            cursorWidth: 1.5,
-                            onSubmitted: _finish,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              filled: true,
-                              fillColor: c.panel,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: 5),
-                              border: OutlineInputBorder(
-                                borderRadius: RqRadius.sAll,
-                                borderSide: BorderSide(color: c.accent),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: RqRadius.sAll,
-                                borderSide: BorderSide(color: c.accent),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: RqRadius.sAll,
-                                borderSide: BorderSide(color: c.accent),
+          child: _dimmed(
+            widget.dimmed,
+            RqFocusRing(
+              focused: widget.focused,
+              child: Container(
+                height: 28,
+                margin: const EdgeInsets.symmetric(horizontal: RqSpace.s),
+                padding: EdgeInsets.only(left: RqSpace.s + widget.depth * 14.0, right: RqSpace.xs),
+                decoration: BoxDecoration(
+                  color: widget.selected || widget.dropTarget
+                      ? c.accentSoft
+                      : (_hover ? c.text.withValues(alpha: 0.05) : Colors.transparent),
+                  borderRadius: RqRadius.mAll,
+                  border: widget.dropTarget ? Border.all(color: c.accent, width: 1.5) : null,
+                ),
+                child: Row(
+                  children: [
+                    if (widget.expanded != null)
+                      // The row itself expands and collapses for screen readers.
+                      ExcludeSemantics(
+                        child: GestureDetector(
+                          onTap: widget.onToggle,
+                          child: Icon(
+                            widget.expanded! ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                            size: 16,
+                            color: c.faint,
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 4),
+                    const SizedBox(width: RqSpace.xs),
+                    if (widget.method != null)
+                      ExcludeSemantics(child: RqMethodBadge(widget.method!, width: 40, fontSize: 10.5))
+                    else if (widget.icon != null) ...[
+                      Icon(widget.icon, size: 15, color: c.muted),
+                      const SizedBox(width: RqSpace.s),
+                    ],
+                    if (widget.editing && _edit != null)
+                      Expanded(
+                        child: Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: (node, event) {
+                            if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+                              _finish(null);
+                              return KeyEventResult.handled;
+                            }
+                            return KeyEventResult.ignored;
+                          },
+                          child: SizedBox(
+                            height: 22,
+                            child: TextField(
+                              controller: _edit,
+                              focusNode: _editFocus,
+                              style: labelStyle.copyWith(color: c.text),
+                              cursorWidth: 1.5,
+                              onSubmitted: _finish,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                filled: true,
+                                fillColor: c.panel,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: 5),
+                                border: OutlineInputBorder(
+                                  borderRadius: RqRadius.sAll,
+                                  borderSide: BorderSide(color: c.accent),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: RqRadius.sAll,
+                                  borderSide: BorderSide(color: c.accent),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: RqRadius.sAll,
+                                  borderSide: BorderSide(color: c.accent),
+                                ),
                               ),
                             ),
                           ),
                         ),
+                      )
+                    else ...[
+                      Flexible(
+                        child: ExcludeSemantics(
+                          child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
+                        ),
                       ),
-                    )
-                  else ...[
-                    Flexible(
-                      child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
-                    ),
-                    for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
-                    if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
-                    const Spacer(),
-                    if (widget.starred && !(widget.trailing != null && (_hover || widget.selected)))
-                      Padding(
-                        padding: const EdgeInsets.only(right: RqSpace.xs),
-                        child: Icon(Icons.star_rounded, size: 13, color: c.warning, semanticLabel: 'favourite'),
-                      ),
-                    if (widget.trailing != null && (_hover || widget.selected)) widget.trailing!,
+                      for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
+                      if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
+                      const Spacer(),
+                      if (widget.starred && !(widget.trailing != null && (_hover || widget.selected)))
+                        Padding(
+                          padding: const EdgeInsets.only(right: RqSpace.xs),
+                          child: Icon(Icons.star_rounded, size: 13, color: c.warning, semanticLabel: 'favourite'),
+                        ),
+                      if (widget.trailing != null && (_hover || widget.selected)) widget.trailing!,
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -251,6 +269,9 @@ class _RqTreeRowState extends State<RqTreeRow> {
     );
   }
 }
+
+/// Opacity only when it has an effect: a 5,000-row tree builds many rows.
+Widget _dimmed(bool on, Widget child) => on ? Opacity(opacity: 0.35, child: child) : child;
 
 class RqEmptyState extends StatelessWidget {
   const RqEmptyState({super.key, required this.title, this.message, this.icon, this.actions = const []});

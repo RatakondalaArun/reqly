@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import '../../state/tabs_controller.dart';
 import '../codegen/codegen_dialog.dart';
 import '../import_export/export_dialog.dart';
 import '../runner/runner_page.dart';
+import '../shell/shortcut_map.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../workspace/workspace_actions.dart';
 import 'project_switcher.dart';
@@ -67,7 +69,12 @@ class CollectionsView extends ConsumerStatefulWidget {
 
 class _CollectionsViewState extends ConsumerState<CollectionsView> {
   final Set<String> _collapsed = {};
-  final _focus = FocusNode(debugLabel: 'tree');
+  late final _focus = FocusNode(debugLabel: 'tree')..addListener(_onFocus);
+
+  void _onFocus() {
+    if (mounted) setState(() {});
+  }
+
   String? _selected;
   String? _editing;
 
@@ -227,13 +234,13 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
           row.favorite ? 'Remove from favourites' : 'Add to favourites',
           () => WorkspaceActions.toggleFavorite(ref, row.id),
           icon: row.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-          shortcut: '⇧⌘F',
+          shortcut: keys('⇧⌘F'),
         ),
         RqMenuItem('Rename', () => setState(() => _editing = e.key), shortcut: 'F2', icon: Icons.edit_outlined),
         RqMenuItem(
           'Duplicate',
           () => WorkspaceActions.duplicateRequest(ref, row.id).then((id) => _select('r:$id')),
-          shortcut: '⌘D',
+          shortcut: keys('⌘D'),
           icon: Icons.copy_outlined,
         ),
         RqMenuItem(
@@ -283,7 +290,7 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
         RqMenuItem(
           'Duplicate',
           () => WorkspaceActions.duplicateFolder(ref, node.collection.id),
-          shortcut: '⌘D',
+          shortcut: keys('⌘D'),
           icon: Icons.copy_outlined,
         ),
         RqMenuItem(
@@ -414,6 +421,23 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
 
   // ---- build ----
 
+  /// Builds only the visible rows: a 5,000-request tree must not create every
+  /// row widget on each rebuild.
+  Widget _lazyList(List<Widget> head, List<_Entry> entries, Widget Function(_Entry) rowFor, List<Widget> tail) {
+    final index = {for (var i = 0; i < entries.length; i++) entries[i].key: head.length + i};
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: RqSpace.xs),
+      itemCount: head.length + entries.length + tail.length,
+      findChildIndexCallback: (key) => key is ValueKey<String> ? index[key.value] : null,
+      itemBuilder: (context, i) {
+        if (i < head.length) return head[i];
+        i -= head.length;
+        if (i < entries.length) return rowFor(entries[i]);
+        return tail[i - entries.length];
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = RqColors.of(context);
@@ -487,6 +511,17 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
       ),
       data: (tree) {
         final entries = _flatten(tree, tags, filter);
+        // "3 of 5" among the rows that share a parent, for screen readers.
+        // Only worked out when something reads the semantics tree.
+        final reader = SemanticsBinding.instance.semanticsEnabled || MediaQuery.accessibleNavigationOf(context);
+        final siblings = <String?, int>{};
+        final position = <String, int>{};
+        if (reader) {
+          for (final e in entries) {
+            position[e.key] = siblings[e.parentId] = (siblings[e.parentId] ?? 0) + 1;
+          }
+        }
+        String where(_Entry e) => '${position[e.key]} of ${siblings[e.parentId]}';
         final total = tree.allRequests.length;
         final shown = entries.whereType<_RequestEntry>().length;
 
@@ -498,12 +533,14 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
           final row = switch (e) {
             _FolderEntry(:final node) => RqTreeRow(
               label: node.collection.name,
+              semanticLabel: reader ? '${node.collection.name}, folder, ${where(e)}' : null,
               icon: _collapsed.contains(node.collection.id) && filter.isEmpty
                   ? Icons.folder_outlined
                   : Icons.folder_open_outlined,
               depth: e.depth,
               expanded: filter.isNotEmpty || !_collapsed.contains(node.collection.id),
               selected: _selected == e.key,
+              focused: _focus.hasFocus && _selected == e.key,
               editing: _editing == e.key,
               dropTarget: _dropKey == e.key && _dropZone == _Zone.into,
               dimmed: _dragging == e.key,
@@ -522,10 +559,14 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
             _RequestEntry(:final row) => RqTreeRow(
               label: row.name,
               method: row.method,
+              semanticLabel: reader
+                  ? '${row.name}, ${row.method} request${row.favorite ? ', favourite' : ''}, ${where(e)}'
+                  : null,
               depth: e.depth,
               tags: tags[row.id] ?? const [],
               starred: row.favorite,
               selected: _selected == e.key || (_selected == null && active?.savedRequestId == row.id),
+              focused: _focus.hasFocus && _selected == e.key,
               editing: _editing == e.key,
               dimmed: _dragging == e.key,
               onRenamed: (name) => _rename(e, name),
@@ -571,9 +612,9 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
 
         final list = entries.isEmpty
             ? (total == 0 && tree.folders.isEmpty
-                  ? const RqEmptyState(
+                  ? RqEmptyState(
                       title: 'No saved requests',
-                      message: 'Send a quick request, then press ⌘S to keep it here.',
+                      message: keys('Send a quick request, then press ⌘S to keep it here.'),
                     )
                   : RqEmptyState(
                       title: 'No matching requests',
@@ -582,9 +623,8 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
             : Focus(
                 focusNode: _focus,
                 onKeyEvent: (_, event) => _onKey(tree, entries, event),
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: RqSpace.xs),
-                  children: [
+                child: _lazyList(
+                  [
                     if (filter.isEmpty && tree.allRequests.any((r) => r.favorite)) ...[
                       Semantics(
                         button: true,
@@ -626,7 +666,10 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
                           ),
                       Divider(height: RqSpace.m, indent: RqSpace.m, endIndent: RqSpace.m, color: c.line),
                     ],
-                    for (final e in entries) rowFor(e),
+                  ],
+                  entries,
+                  rowFor,
+                  [
                     if (filter.isNotEmpty && shown < total)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(RqSpace.l, RqSpace.s, RqSpace.l, 0),

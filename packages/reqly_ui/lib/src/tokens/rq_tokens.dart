@@ -41,8 +41,12 @@ abstract final class RqSize {
 
 /// Durations for motion.
 abstract final class RqMotion {
-  static const Duration fast = Duration(milliseconds: 120);
-  static const Duration normal = Duration(milliseconds: 180);
+  /// True when the system asks for less motion. The app sets it from
+  /// [MediaQueryData.disableAnimations]; every duration below is then zero.
+  static bool reduced = false;
+
+  static Duration get fast => reduced ? Duration.zero : const Duration(milliseconds: 120);
+  static Duration get normal => reduced ? Duration.zero : const Duration(milliseconds: 180);
 }
 
 /// Font families bundled with reqly_ui.

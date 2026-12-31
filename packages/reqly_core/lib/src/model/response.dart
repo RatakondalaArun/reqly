@@ -58,6 +58,20 @@ final class FileBody extends BodyRef {
   }
 }
 
+/// A body that was let go to save memory or disk; only its size is kept.
+final class DroppedBody extends BodyRef {
+  const DroppedBody(this.length);
+
+  @override
+  final int length;
+
+  @override
+  Future<Uint8List> readAll() async => Uint8List(0);
+
+  @override
+  Future<Uint8List> readPrefix(int maxBytes) async => Uint8List(0);
+}
+
 @immutable
 class ResponseCookie {
   const ResponseCookie({
@@ -151,6 +165,21 @@ class ResponseData {
 
   /// Decoded body size.
   int get bodyBytes => body.length;
+
+  /// This response with another body, for example a [DroppedBody].
+  ResponseData withBody(BodyRef next) => ResponseData(
+    statusCode: statusCode,
+    reason: reason,
+    headers: headers,
+    cookies: cookies,
+    body: next,
+    wireBytes: wireBytes,
+    timing: timing,
+    redirects: redirects,
+    finalUri: finalUri,
+    method: method,
+    proxy: proxy,
+  );
 
   String? header(String name) {
     final lower = name.toLowerCase();

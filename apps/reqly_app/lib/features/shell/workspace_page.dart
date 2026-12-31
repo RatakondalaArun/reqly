@@ -18,6 +18,7 @@ import '../response/response_view.dart';
 import '../sidebar/sidebar.dart';
 import '../workspace/workspace_actions.dart';
 import 'app_title_bar.dart';
+import 'focus_regions.dart';
 import 'shortcut_map.dart';
 
 class _NewTabIntent extends Intent {
@@ -76,6 +77,12 @@ class _ImportIntent extends Intent {
   const _ImportIntent();
 }
 
+class _RegionIntent extends Intent {
+  const _RegionIntent(this.delta);
+
+  final int delta;
+}
+
 class _NextTabIntent extends Intent {
   const _NextTabIntent(this.delta);
 
@@ -110,6 +117,8 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true)] = const _NextTabIntent(-1);
   map[const SingleActivator(LogicalKeyboardKey.escape)] = const _CancelIntent();
+  map[const SingleActivator(LogicalKeyboardKey.f6)] = const _RegionIntent(1);
+  map[const SingleActivator(LogicalKeyboardKey.f6, shift: true)] = const _RegionIntent(-1);
   return map;
 }
 
@@ -151,6 +160,7 @@ class WorkspacePage extends ConsumerWidget {
           _ManageEnvsIntent: CallbackAction<_ManageEnvsIntent>(onInvoke: (_) => EnvironmentActions.manage(context)),
           _ImportIntent: CallbackAction<_ImportIntent>(onInvoke: (_) => showImportDialog(context)),
           _ShortcutsIntent: CallbackAction<_ShortcutsIntent>(onInvoke: (_) => showShortcutSheet(context)),
+          _RegionIntent: CallbackAction<_RegionIntent>(onInvoke: (i) => moveFocusRegion(i.delta)),
           _CodegenIntent: CallbackAction<_CodegenIntent>(
             onInvoke: (_) => active == null ? null : showCodegenDialog(context, active.spec),
           ),
@@ -175,32 +185,35 @@ class WorkspacePage extends ConsumerWidget {
           child: Scaffold(
             body: Column(
               children: [
-                const _TitleBar(),
+                const FocusRegion(ShellRegion.titleBar, child: _TitleBar()),
                 const KeychainBanner(),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Sidebar(),
+                      const FocusRegion(ShellRegion.sidebar, child: Sidebar()),
                       Expanded(
                         child: Column(
                           children: [
-                            RqTabStrip(
-                              tabs: [
-                                for (final t in state.tabs)
-                                  RqTabItem(
-                                    id: t.id,
-                                    title: t.spec.displayName,
-                                    method: t.spec.method.label,
-                                    dirty: t.dirty,
-                                    italic: t.isQuick,
-                                  ),
-                              ],
-                              activeId: active?.id,
-                              onSelect: tabs.select,
-                              onClose: tabs.close,
-                              onNew: newTab,
-                              newTooltip: 'New request (⌘N)',
+                            FocusRegion(
+                              ShellRegion.tabs,
+                              child: RqTabStrip(
+                                tabs: [
+                                  for (final t in state.tabs)
+                                    RqTabItem(
+                                      id: t.id,
+                                      title: t.spec.displayName,
+                                      method: t.spec.method.label,
+                                      dirty: t.dirty,
+                                      italic: t.isQuick,
+                                    ),
+                                ],
+                                activeId: active?.id,
+                                onSelect: tabs.select,
+                                onClose: tabs.close,
+                                onNew: newTab,
+                                newTooltip: keys('New request (⌘N)'),
+                              ),
                             ),
                             Expanded(
                               child: active == null
@@ -213,8 +226,14 @@ class WorkspacePage extends ConsumerWidget {
                                           axis: wide ? Axis.horizontal : Axis.vertical,
                                           minFirst: wide ? 360 : 200,
                                           minSecond: wide ? 320 : 160,
-                                          first: RequestEditor(key: ValueKey('req-${active.id}'), tabId: active.id),
-                                          second: ResponseView(key: ValueKey('res-${active.id}'), tabId: active.id),
+                                          first: FocusRegion(
+                                            ShellRegion.request,
+                                            child: RequestEditor(key: ValueKey('req-${active.id}'), tabId: active.id),
+                                          ),
+                                          second: FocusRegion(
+                                            ShellRegion.response,
+                                            child: ResponseView(key: ValueKey('res-${active.id}'), tabId: active.id),
+                                          ),
                                         );
                                       },
                                     ),
@@ -277,7 +296,11 @@ class _TitleBar extends ConsumerWidget {
           onChanged: ref.read(themeModeProvider.notifier).set,
         ),
         const SizedBox(width: RqSpace.s),
-        RqIconButton(icon: Icons.settings_outlined, tooltip: 'Settings (⌘,)', onPressed: () => context.go('/settings')),
+        RqIconButton(
+          icon: Icons.settings_outlined,
+          tooltip: keys('Settings (⌘,)'),
+          onPressed: () => context.go('/settings'),
+        ),
       ],
     );
   }
@@ -318,7 +341,7 @@ class _PaletteLauncher extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const RqKbd('⌘K'),
+                RqKbd(keys('⌘K')),
               ],
             ),
           ),
@@ -368,9 +391,24 @@ class _StatusBar extends ConsumerWidget {
               style: style.copyWith(color: c.danger, fontWeight: FontWeight.w600),
             ),
           ],
-          if (proxy != null) ...[const SizedBox(width: RqSpace.l), Text('Proxy: $proxy', style: style)],
+          if (proxy != null) ...[
+            const SizedBox(width: RqSpace.l),
+            Flexible(
+              child: Text('Proxy: $proxy', style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
           const Spacer(),
-          Text('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save', style: style),
+          // Hints give way first when the window is narrow or text is large.
+          Flexible(
+            flex: 1000,
+            child: Text(
+              keys('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save'),
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+            ),
+          ),
         ],
       ),
     );

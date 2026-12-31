@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/rq_theme.dart';
 import '../tokens/rq_colors.dart';
 import '../tokens/rq_tokens.dart';
+import 'rq_focus.dart';
 
 enum RqButtonVariant { primary, secondary, ghost, danger }
 
@@ -98,10 +99,11 @@ class _RqButtonState extends State<RqButton> {
       decoration: BoxDecoration(
         color: enabled && _hover ? hoverBg : bg,
         borderRadius: RqRadius.mAll,
-        border: Border.all(color: _focus ? c.accent : border),
+        border: Border.all(color: border),
       ),
       child: content,
     );
+    content = RqFocusRing(focused: _focus, child: content);
 
     content = Opacity(
       opacity: enabled || widget.loading ? 1 : 0.45,
@@ -171,18 +173,20 @@ class _RqIconButtonState extends State<RqIconButton> {
           actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
           child: GestureDetector(
             onTap: widget.onPressed,
-            child: AnimatedContainer(
-              duration: RqMotion.fast,
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                color: widget.selected
-                    ? c.text.withValues(alpha: 0.08)
-                    : (_hover && enabled ? c.text.withValues(alpha: 0.06) : Colors.transparent),
-                borderRadius: RqRadius.mAll,
-                border: Border.all(color: _focus ? c.accent : Colors.transparent),
+            child: RqFocusRing(
+              focused: _focus,
+              child: AnimatedContainer(
+                duration: RqMotion.fast,
+                width: widget.size,
+                height: widget.size,
+                decoration: BoxDecoration(
+                  color: widget.selected
+                      ? c.text.withValues(alpha: 0.08)
+                      : (_hover && enabled ? c.text.withValues(alpha: 0.06) : Colors.transparent),
+                  borderRadius: RqRadius.mAll,
+                ),
+                child: Icon(widget.icon, size: 16, color: enabled ? fg : c.faint),
               ),
-              child: Icon(widget.icon, size: 16, color: enabled ? fg : c.faint),
             ),
           ),
         ),

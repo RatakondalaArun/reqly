@@ -86,6 +86,9 @@ lib/
                        keeps the global shortcut in step with Settings
   data/db/             Drift schema v3 (9 tables, v1→v2→v3 migrations), generated database.g.dart
   data/secrets/        SecretStore (in-memory cache, change notifier) over the keychain or memory
+  data/body_files.dart BodyFiles: deletes response bodies kept on disk once no tab, Compare buffer or runner row
+                       holds them; all on quit; files over a day old at launch
+  platform/bench.dart  REQLY_BENCH=1 mode for tool/bench.dart: own database, memory secrets, prints timings
   data/settings/       AppPrefs: request defaults, proxy, global shortcut; stored as JSON under `prefs`
   data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
                        Environment (environments, variables of every scope, folder auth), Transfer (import a
@@ -108,11 +111,38 @@ lib/
     chaining/          Extract tab; ExtractionService writes results through EnvironmentRepository (secrets to the
                        keychain) and undoes them; the toast
     codegen/           Generate code dialog; Copy as cURL uses the same generator
-    compare/           Compare dialog over the tab's last 5 responses (in memory); diffs over 200 KB use an isolate
+    compare/           Compare dialog over the tab's last 5 responses (at most 32 MB in memory, newest always
+                       kept); diffs over 200 KB use an isolate
     runner/            RunnerController (one per folder or project, kept until quit) and the Runner screen. Each
                        request is built with a chain read fresh from the database plus a run overlay of extracted
-                       values; nothing goes to history
+                       values; nothing goes to history. Bodies are kept for the last 200 rows and failed rows
 ```
+
+### Performance
+
+- The collections tree flattens to a list of entries and builds rows lazily (`ListView.builder`). Screen reader
+  positions ("3 of 5") are worked out only when the semantics tree is on.
+- `prepareBody` (response view) decodes, pretty-prints and indexes bodies over 256 KB in a background isolate.
+  `RqCodeDocument` keeps line starts and fold ends in typed arrays. The view draws only the visible lines.
+- Frame and start-up numbers: `make perf`, `make bench`. The latest are in `PROGRESS.md`.
+
+### Accessibility
+
+- Focusable custom controls draw `RqFocusRing`.
+- The workspace has five `FocusRegion`s (title bar, sidebar, tabs, request, response). Each is a
+  `FocusTraversalGroup`, and F6 and Shift+F6 move between them (`features/shell/focus_regions.dart`).
+- Switches are `RqSwitch`, which needs a label.
+- `RqMotion` durations are zero when the OS asks for reduced motion.
+- Shortcut labels go through `keys()`, which shows Ctrl, Shift and Alt on Windows and Linux.
+
+### Platforms and releases
+
+- On macOS the title bar is drawn by Reqly. On Windows and Linux the system title bar stays, with the toolbar
+  under it.
+- The binary is `reqly` on Windows and Linux.
+- `ci.yml` runs `make check` once. Then it does a release build and the integration flows on macOS, Windows and
+  Linux.
+- `release.yml` builds the installers from `packaging/` and publishes them on a `v*` tag. See `RELEASING.md`.
 
 ### Ordering
 
@@ -196,4 +226,7 @@ From the repo root (Flutter is pinned by `.fvmrc`):
 (cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter test)
 (cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/dart run build_runner build)   # after schema changes
 (cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter run -d macos)
+(cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter test integration_test/flows_test.dart -d macos)
 ```
+
+Or `make check`, `make integration`, `make perf`, `make bench`, `make dmg`.

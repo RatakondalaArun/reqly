@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reqly_core/reqly_core.dart';
 
+import '../../data/body_files.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/environment_repository.dart';
 import '../../data/repositories/repositories.dart';
@@ -145,6 +146,24 @@ class RunRow {
   /// Extract rules that found nothing, as "name: problem".
   final List<String> missed;
 
+  /// False once the body was let go to save memory; status, headers and size stay.
+  bool get bodyKept => response == null || response!.body is! DroppedBody;
+
+  RunRow dropBody() => RunRow(
+    iteration: iteration,
+    requestId: requestId,
+    name: name,
+    method: method,
+    passed: passed,
+    url: url,
+    response: response?.withBody(DroppedBody(response!.bodyBytes)),
+    resolved: resolved,
+    elapsed: elapsed,
+    error: error,
+    set: set,
+    missed: missed,
+  );
+
   Map<String, Object?> toJson() => {
     'iteration': iteration,
     'name': name,
@@ -224,7 +243,26 @@ class RunnerState {
 class RunnerController extends Notifier<RunnerState> {
   RunnerController(this.target);
 
+  /// Rows that keep their response body, besides failed rows.
+  static const keptBodies = 200;
+
   final RunTarget target;
+
+  String get _owner => 'runner:${target.folderId ?? 'p:${target.projectId}'}';
+
+  /// Adds [row], lets go of the body of the row that falls out of the last
+  /// [keptBodies] (unless it failed), and tells [BodyFiles] what is held.
+  List<RunRow> _append(List<RunRow> rows, RunRow row) {
+    final next = [...rows, row];
+    final out = next.length - keptBodies - 1;
+    if (out >= 0 && next[out].passed && next[out].bodyKept) next[out] = next[out].dropBody();
+    ref.read(bodyFilesProvider).hold(_owner, [
+      for (final r in next)
+        if (r.bodyKept) r.response,
+    ]);
+    return next;
+  }
+
   var _cancel = false;
 
   @override
@@ -294,6 +332,7 @@ class RunnerController extends Notifier<RunnerState> {
     final config = state.config;
     final env = await _environment();
     _cancel = false;
+    ref.read(bodyFilesProvider).release(_owner);
     final started = DateTime.now();
     state = state.copyWith(
       phase: RunPhase.running,
@@ -367,7 +406,7 @@ class RunnerController extends Notifier<RunnerState> {
           );
         }
         if (!ref.mounted) return;
-        state = state.copyWith(rows: [...state.rows, rowOut], total: DateTime.now().difference(started));
+        state = state.copyWith(rows: _append(state.rows, rowOut), total: DateTime.now().difference(started));
         if (!rowOut.passed && config.stopOnFailure) {
           stopped = true;
           break outer;

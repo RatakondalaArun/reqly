@@ -13,3 +13,6 @@ coverage/
 **/Flutter/ephemeral/
 **/Pods/
 **/xcuserdata/
+
+# Installers from make dmg / packaging scripts
+dist/

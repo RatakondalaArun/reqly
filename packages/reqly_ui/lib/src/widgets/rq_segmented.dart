@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/rq_theme.dart';
 import '../tokens/rq_colors.dart';
 import '../tokens/rq_tokens.dart';
+import 'rq_focus.dart';
 
 @immutable
 class RqSegment<T> {
@@ -124,16 +125,20 @@ class _SegmentButtonState extends State<_SegmentButton> {
           actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
           child: GestureDetector(
             onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: RqMotion.fast,
-              padding: const EdgeInsets.symmetric(horizontal: RqSpace.m),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: widget.selected ? c.panel : Colors.transparent,
-                borderRadius: RqRadius.sAll,
-                border: Border.all(color: _focus ? c.accent : (widget.selected ? c.lineStrong : Colors.transparent)),
+            child: RqFocusRing(
+              focused: _focus,
+              radius: RqRadius.sAll,
+              child: AnimatedContainer(
+                duration: RqMotion.fast,
+                padding: const EdgeInsets.symmetric(horizontal: RqSpace.m),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: widget.selected ? c.panel : Colors.transparent,
+                  borderRadius: RqRadius.sAll,
+                  border: Border.all(color: widget.selected ? c.lineStrong : Colors.transparent),
+                ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),
@@ -227,18 +232,17 @@ class _UnderlineTabState extends State<_UnderlineTab> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: Container(
-            margin: const EdgeInsets.only(right: RqSpace.xl),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  width: 2,
-                  color: widget.selected ? c.accent : (_focus ? c.lineStrong : Colors.transparent),
-                ),
+          child: RqFocusRing(
+            focused: _focus,
+            radius: RqRadius.sAll,
+            child: Container(
+              margin: const EdgeInsets.only(right: RqSpace.xl),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(width: 2, color: widget.selected ? c.accent : Colors.transparent)),
               ),
+              alignment: Alignment.center,
+              child: widget.child,
             ),
-            alignment: Alignment.center,
-            child: widget.child,
           ),
         ),
       ),

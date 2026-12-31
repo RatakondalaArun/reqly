@@ -139,7 +139,8 @@ class SettingsPage extends ConsumerWidget {
                                     },
                                   ),
                                   const SizedBox(width: RqSpace.m),
-                                  Switch(
+                                  RqSwitch(
+                                    label: 'Follow redirects',
                                     value: prefs.followRedirects,
                                     onChanged: (v) => controller.set(prefs.copyWith(followRedirects: v)),
                                   ),
@@ -151,7 +152,7 @@ class SettingsPage extends ConsumerWidget {
                               prefs.verifyTls
                                   ? 'On. A request can still turn it off in its Settings tab.'
                                   : 'Off for every request that does not set its own value.',
-                              Switch(value: prefs.verifyTls, onChanged: setVerify),
+                              RqSwitch(label: 'Verify TLS certificates', value: prefs.verifyTls, onChanged: setVerify),
                               detailColor: prefs.verifyTls ? null : c.danger,
                             ),
                             row(
@@ -276,7 +277,8 @@ class SettingsPage extends ConsumerWidget {
                                     onChanged: (v) => controller.set(prefs.copyWith(hotkey: v)),
                                   ),
                                   const SizedBox(width: RqSpace.m),
-                                  Switch(
+                                  RqSwitch(
+                                    label: 'Global shortcut',
                                     value: prefs.hotkeyEnabled,
                                     onChanged: (v) => controller.set(prefs.copyWith(hotkeyEnabled: v)),
                                   ),

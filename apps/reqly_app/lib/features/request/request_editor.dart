@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../chaining/extract_editor.dart';
 import '../codegen/codegen_dialog.dart';
+import '../shell/shortcut_map.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../variables/variables_editor.dart';
 import '../workspace/workspace_actions.dart';
@@ -327,6 +329,8 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
       child: Row(
         children: [
           Expanded(
+            // The URL wins space over "Try a sample", which is Flexible.
+            flex: 4,
             child: Container(
               height: RqSize.controlLarge,
               decoration: BoxDecoration(
@@ -391,7 +395,7 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
           if (!tab.isQuick) ...[
             RqIconButton(
               icon: tab.spec.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-              tooltip: tab.spec.favorite ? 'Remove from favourites (⇧⌘F)' : 'Add to favourites (⇧⌘F)',
+              tooltip: tab.spec.favorite ? keys('Remove from favourites (⇧⌘F)') : keys('Add to favourites (⇧⌘F)'),
               color: tab.spec.favorite ? RqColors.of(context).warning : null,
               onPressed: () => WorkspaceActions.toggleFavorite(ref, tab.savedRequestId!),
             ),
@@ -409,7 +413,9 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
               label: 'Send',
               variant: RqButtonVariant.primary,
               size: RqButtonSize.large,
-              shortcut: '⌘↵',
+              // "Ctrl+Enter" is too wide for the button; elsewhere it is a tooltip.
+              shortcut: defaultTargetPlatform == TargetPlatform.macOS ? '⌘↵' : null,
+              tooltip: defaultTargetPlatform == TargetPlatform.macOS ? null : 'Send (Ctrl+Enter)',
               onPressed: () => tabs.send(tab.id),
             ),
           const SizedBox(width: RqSpace.s),
@@ -417,22 +423,29 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
             label: 'Save',
             size: RqButtonSize.large,
             icon: tab.dirty ? Icons.circle : Icons.bookmark_border,
-            tooltip: tab.isQuick ? 'Save to workspace (⌘S)' : 'Save changes (⌘S)',
+            tooltip: tab.isQuick ? keys('Save to workspace (⌘S)') : keys('Save changes (⌘S)'),
             onPressed: tab.isQuick || tab.dirty ? () => RequestActions.save(context, ref, tab.id) : null,
           ),
           const SizedBox(width: RqSpace.xs),
           RqIconButton(
             icon: Icons.code,
-            tooltip: 'Generate code (⌥⌘C)',
+            tooltip: keys('Generate code (⌥⌘C)'),
             onPressed: () => showCodegenDialog(context, tab.spec),
           ),
           if (spec.url.isEmpty) ...[
             const SizedBox(width: RqSpace.s),
-            Tooltip(
-              message: 'Fill this tab with an example cURL command',
-              child: TextButton(
-                onPressed: () => RequestActions.applyCurl(context, ref, tab.id, _sampleCurl),
-                child: Text('Try a sample', style: t.caption.copyWith(color: c.accent)),
+            Flexible(
+              child: Tooltip(
+                message: 'Fill this tab with an example cURL command',
+                child: TextButton(
+                  onPressed: () => RequestActions.applyCurl(context, ref, tab.id, _sampleCurl),
+                  child: Text(
+                    'Try a sample',
+                    style: t.caption.copyWith(color: c.accent),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ),
           ],
@@ -689,7 +702,7 @@ class _SettingsEditor extends StatelessWidget {
               ],
             ),
           ),
-          Switch(value: value, onChanged: onChanged),
+          RqSwitch(label: title, value: value, onChanged: onChanged),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/providers.dart';
+import '../shell/shortcut_map.dart';
 import '../workspace/prompt.dart';
 
 /// The title bar switcher's key, so ⌘E can open its menu under it.
@@ -65,7 +66,7 @@ abstract final class EnvironmentActions {
       RqMenuItem('New environment…', () async {
         await create(context, ref, activate: true);
       }, icon: Icons.add),
-      RqMenuItem('Manage environments…', () => manage(context), icon: Icons.tune, shortcut: '⇧⌘E'),
+      RqMenuItem('Manage environments…', () => manage(context), icon: Icons.tune, shortcut: keys('⇧⌘E')),
     ]);
   }
 }
@@ -85,7 +86,7 @@ class EnvironmentSwitcher extends ConsumerWidget {
       button: true,
       label: 'Environment: $name',
       child: Tooltip(
-        message: 'Switch environment (⌘E)',
+        message: keys('Switch environment (⌘E)'),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
@@ -133,7 +134,23 @@ class KeychainBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(secretStatusProvider).available) return const SizedBox.shrink();
+    if (ref.watch(secretStatusProvider).available) {
+      final lost = ref.watch(lostSecretsProvider);
+      if (lost == 0) return const SizedBox.shrink();
+      return RqBanner(
+        icon: Icons.key_off_outlined,
+        message:
+            '$lost secret value${lost == 1 ? ' is' : 's are'} missing from the system keychain. '
+            'This happens when the keychain is reset, or on Windows after moving to a new user profile '
+            'or computer. Enter ${lost == 1 ? 'it' : 'them'} again in Environments.',
+        action: RqButton(
+          label: 'Dismiss',
+          size: RqButtonSize.compact,
+          variant: RqButtonVariant.ghost,
+          onPressed: ref.read(lostSecretsProvider.notifier).dismiss,
+        ),
+      );
+    }
     return RqBanner(
       icon: Icons.key_off_outlined,
       message: 'The system keychain is not available, so secret values cannot be read or saved.',

@@ -214,7 +214,8 @@ class _RuleRowState extends State<_RuleRow> {
             flex: 2,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Switch(
+              child: RqSwitch(
+                label: 'Store ${rule.variable.isEmpty ? 'value' : rule.variable} as a secret',
                 value: rule.secret,
                 onChanged: (v) => widget.onChanged(rule.copyWith(secret: v)),
               ),

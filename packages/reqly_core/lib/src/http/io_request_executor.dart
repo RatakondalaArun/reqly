@@ -32,17 +32,35 @@ class IoRequestExecutor implements RequestExecutor {
       if (!verifyTls) c.badCertificateCallback = (cert, host, port) => true;
       if (proxy is! NoProxy) c.findProxy = proxy.route;
       if (proxy case ManualProxy(:final username?, :final password)) {
-        final creds = HttpClientBasicCredentials(username, password ?? '');
-        c.authenticateProxy = (host, port, scheme, realm) async {
-          c.addProxyCredentials(host, port, realm ?? '', creds);
-          return true;
-        };
+        final pass = password ?? '';
+        if (_fitsProxyString(username, pass)) {
+          // Credentials in the PROXY string are sent up front and a 407 comes
+          // back as a response. HttpClient's authenticateProxy path instead
+          // retries rejected Basic credentials until the request times out.
+          // ProxyConfig.route itself stays free of credentials: it is shown.
+          c.findProxy = (uri) => proxy.route(uri).replaceFirst('PROXY ', 'PROXY $username:$pass@');
+        } else {
+          final creds = HttpClientBasicCredentials(username, pass);
+          c.authenticateProxy = (host, port, scheme, realm) async {
+            c.addProxyCredentials(host, port, realm ?? '', creds);
+            return true;
+          };
+        }
       }
       return c;
     });
     client.connectionTimeout = connectTimeout;
     return client;
   }
+
+  /// Whether HttpClient's PROXY string parser keeps these intact: it splits
+  /// on `;`, trims, and takes the user name up to the first `:`.
+  static bool _fitsProxyString(String user, String pass) =>
+      !user.contains(':') &&
+      !'$user$pass'.contains(';') &&
+      user.trim() == user &&
+      pass.trim() == pass &&
+      user.isNotEmpty;
 
   @override
   void close() {
@@ -95,11 +113,20 @@ class IoRequestExecutor implements RequestExecutor {
           onBody: (s) => bodySub = s,
           isDone: () => result.isCompleted,
         );
-        if (!result.isCompleted) {
-          result.complete(ExecutionSuccess(response, startedAt: startedAt, elapsed: clock.elapsed));
+        if (result.isCompleted) return;
+        if (response.statusCode == 407 && response.proxy != null) {
+          fail(
+            ExecutionError(
+              ExecutionErrorKind.proxy,
+              'The proxy ${response.proxy} refused the user name or password.',
+              detail: 'The proxy answered 407 ${response.reason}.',
+            ),
+          );
+          return;
         }
+        result.complete(ExecutionSuccess(response, startedAt: startedAt, elapsed: clock.elapsed));
       } catch (e) {
-        if (!result.isCompleted) fail(mapError(e, request.uri));
+        if (!result.isCompleted) fail(mapError(e, request.uri, proxy: request.settings.proxy.via(request.uri)));
       }
     }());
 
@@ -309,9 +336,19 @@ class IoRequestExecutor implements RequestExecutor {
     return (InMemoryBody(Uint8List.fromList(memory.takeBytes())), wire);
   }
 
-  /// Maps a transport exception to a user-facing [ExecutionError].
-  static ExecutionError mapError(Object e, Uri uri) {
+  /// Maps a transport exception to a user-facing [ExecutionError]. [proxy] is
+  /// the `host:port` the request went through, if any: then a failed
+  /// connection is the proxy's, and the message names it. Messages never
+  /// carry credentials: [uri] user info and proxy passwords are left out.
+  static ExecutionError mapError(Object e, Uri uri, {String? proxy}) {
     final host = uri.host;
+    if (proxy != null && e is SocketException) {
+      return ExecutionError(
+        ExecutionErrorKind.proxy,
+        'Could not connect to the proxy $proxy on the way to $host.',
+        detail: e.toString(),
+      );
+    }
     if (e is _RedirectLimit) {
       return ExecutionError(ExecutionErrorKind.tooManyRedirects, 'Stopped after ${e.limit} redirects.');
     }

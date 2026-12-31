@@ -66,30 +66,38 @@ class RqDiffView extends StatelessWidget {
             RqDiffKind.removed => (delBg, '−', c.danger),
             _ => (Colors.transparent, ' ', c.faint),
           };
-          return Container(
-            color: bg,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 44,
-                  child: Text('${r.oldNo ?? ''}', style: gutter, textAlign: TextAlign.right),
-                ),
-                SizedBox(
-                  width: 44,
-                  child: Text('${r.newNo ?? ''}', style: gutter, textAlign: TextAlign.right),
-                ),
-                SizedBox(
-                  width: 20,
-                  child: Text(
-                    mark,
-                    style: mono.copyWith(color: markColor),
-                    textAlign: TextAlign.center,
+          return Semantics(
+            label: switch (r.kind) {
+              RqDiffKind.added => 'Added, new line ${r.newNo}: ${r.text}',
+              RqDiffKind.removed => 'Removed, old line ${r.oldNo}: ${r.text}',
+              _ => 'Line ${r.newNo}: ${r.text}',
+            },
+            excludeSemantics: true,
+            child: Container(
+              color: bg,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    child: Text('${r.oldNo ?? ''}', style: gutter, textAlign: TextAlign.right),
                   ),
-                ),
-                Expanded(
-                  child: Text(r.text, style: mono, maxLines: 1, overflow: TextOverflow.clip, softWrap: false),
-                ),
-              ],
+                  SizedBox(
+                    width: 44,
+                    child: Text('${r.newNo ?? ''}', style: gutter, textAlign: TextAlign.right),
+                  ),
+                  SizedBox(
+                    width: 20,
+                    child: Text(
+                      mark,
+                      style: mono.copyWith(color: markColor),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(r.text, style: mono, maxLines: 1, overflow: TextOverflow.clip, softWrap: false),
+                  ),
+                ],
+              ),
             ),
           );
         },

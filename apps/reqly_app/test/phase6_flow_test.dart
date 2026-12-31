@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_app/app.dart';
 import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/environment_repository.dart';
+import 'package:reqly_app/features/shell/shortcut_map.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -55,7 +56,7 @@ void main() {
     await settle(tester);
     expect(find.text('FAVOURITES'), findsNothing);
 
-    await tester.tap(find.byTooltip('Add to favourites (⇧⌘F)'));
+    await tester.tap(find.byTooltip(keys('Add to favourites (⇧⌘F)')));
     await settle(tester);
     expect(c.read(activeTabProvider)!.spec.favorite, isTrue);
     expect(find.text('FAVOURITES'), findsOneWidget);

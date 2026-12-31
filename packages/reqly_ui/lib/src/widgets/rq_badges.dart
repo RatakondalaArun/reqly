@@ -47,12 +47,17 @@ class RqStatusBadge extends StatelessWidget {
     final c = RqColors.of(context);
     final t = RqText.of(context);
     final color = c.status(code);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: RqSpace.xxs),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: RqRadius.sAll),
-      child: Text(
-        reason == null || reason!.isEmpty ? '$code' : '$code $reason',
-        style: t.code.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+    final text = reason == null || reason!.isEmpty ? '$code' : '$code $reason';
+    return Semantics(
+      label: 'Status $text',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: RqSpace.xxs),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: RqRadius.sAll),
+        child: Text(
+          text,
+          style: t.code.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+        ),
       ),
     );
   }

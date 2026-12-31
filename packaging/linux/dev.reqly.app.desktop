@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Reqly
+GenericName=REST API client
+Comment=Send and organise HTTP requests. Local-first.
+Exec=reqly %U
+Icon=dev.reqly.app
+Terminal=false
+Categories=Development;Network;
+Keywords=api;rest;http;curl;postman;
+StartupWMClass=dev.reqly.app

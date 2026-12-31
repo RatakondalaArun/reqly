@@ -132,16 +132,81 @@ Deviations from `PHASE6.md`:
 - Copy as cURL no longer writes secret values; it reads them from environment variables, like generated code.
 - Request-local secret variables are masked in generated code too.
 
+## Phase 7: Polish
+
+Built, not committed. Plan and outcome: [PHASE7.md](PHASE7.md).
+
+Measured on 2026-12-31: Apple M1, macOS 27.2.1, Flutter 3.50.3. Start-up uses the release build (median of 5
+after a warm-up); frames use the profile build.
+
+| Measure | Empty workspace | 5,000 requests | Target |
+| --- | --- | --- | --- |
+| Exec to URL field focused and painted | 309 ms | 322 ms | under 800 ms: met |
+| First frame, inside the app | 87 ms | 104 ms | |
+| Idle memory, physical footprint | 98 MB | 106 MB | under 150 MB: met |
+| Idle memory, resident set | 152 MB | 160 MB | includes shared system libraries |
+
+| Frames | Result | Target |
+| --- | --- | --- |
+| 5,000-request tree, 24 scrolls and 6 expand/collapse (about 740 frames) | 20 to 32 frames over 16 ms; worst 19 to 24 ms; p90 11.2 ms; raster worst 6.4 ms; semantics tree on (an accessibility client was running) | no dropped frames: **not met** |
+| 20 MB JSON, Send to Pretty view | 1,265 ms; worst build 8.7 ms; worst raster 21.4 ms; 0 build frames over budget | under 2 s, no frame over 32 ms: met |
+
+- [x] Start-up benchmark (`make bench`, `tool/bench.dart`). It reports footprint as well as RSS, which counts
+  shared libraries and display surfaces. The URL field now has focus at launch.
+- [x] Frame tests (`make perf`): lazy tree rows; large bodies prepared in an isolate; the Pretty view goes up to
+  25 MB
+- [x] Memory: Compare capped at 32 MB of in-memory bodies per tab; the runner keeps bodies for the last 200 rows and
+  failed rows; response files kept on disk are deleted when nothing holds them, on quit, and at launch (before,
+  they were never deleted)
+- [x] Contrast: new `faint` (dark `#7D858F`, light `#68707A`); contrast and labelled-target guideline tests on the
+  workspace, Settings and Environments, light and dark
+- [x] Focus ring on buttons, icon buttons, tabs, segmented controls, section tabs and tree rows. F6 and Shift+F6
+  move between the five areas of the window. Labels on tree rows (kind, method, favourite, position), status
+  badges, diff lines and every switch. 130% and 200% text without overflow. Reduced motion respected.
+- [x] Errors (`docs/ERRORS.md`):
+  - A failed connection through a proxy names the proxy.
+  - A rejected proxy password fails at once with "The proxy … refused the user name or password". Before, it
+    retried inside Dart's `HttpClient` until the timeout.
+  - Hints for timeout, too large, too many redirects, file not found and connection failed.
+  - No password in any message.
+- [x] Windows and Linux:
+  - The binary is named `reqly`, and shortcut labels show Ctrl, Shift and Alt.
+  - The global shortcut reports that it does not work on Wayland.
+  - A banner appears when secret values are missing from the keychain, which Windows can cause by deleting its
+    DPAPI file.
+  - The README now describes Windows secret storage correctly.
+- [x] Phase 2–6 flows as integration tests (`integration_test/flows_test.dart`, 5 tests):
+  - cURL paste, send and save into a folder;
+  - an environment secret sent as a header;
+  - Postman import and export without secrets;
+  - the runner chaining a token;
+  - codegen and Compare.
+  - They pass on macOS. They use a mocked, empty clipboard.
+- [x] GitHub Actions:
+  - `ci.yml`: format, analyze, tests; then build and flows on macOS, Windows and Linux.
+  - `release.yml`: dmg, Inno Setup installer and zip, .deb, AppImage and tar.gz, checksums, and a GitHub release
+    on a `v*` tag, with optional signing (`docs/RELEASING.md`).
+  - `make dmg` built a 28 MB universal disk image here, and it mounts and contains the app.
+- [ ] **Not run:** both workflows. The repository has no GitHub remote, so nothing has been built or tested on
+  Windows or Linux. The YAML parses, and its job references were checked. The Linux and Windows packaging
+  scripts have not been run.
+- [ ] **Not checked by hand:** VoiceOver, high-DPI Windows scaling, Wayland
+- [ ] Guideline tests on the runner, import, export, codegen and Compare dialogs; labels on runner rows; a focus
+  ring on palette rows
+- [ ] Tree scrolling with the semantics tree on misses the frame budget, as in the table above
+
 ## Later phases
 
-See `PLAN.md`. Phase 7 is next.
+See `PLAN.md`. All seven phases are built.
 
 ## Last checks
 
 | Check | Result |
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
-| `reqly_core` tests | 93 passed |
-| `reqly_ui` tests | 24 passed |
-| `reqly_app` tests | 79 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows) |
-| `flutter build macos --release` | Built `Reqly.app` (61 MB) |
+| `make check` (format, analyze, all tests) | Passed |
+| `reqly_core` tests | 102 passed |
+| `reqly_ui` tests | 25 passed |
+| `reqly_app` tests | 94 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
+| `integration_test/flows_test.dart` on macOS | 5 passed |
+| `make dmg` | `Reqly-0.1.0-macos.dmg`, 28 MB, universal, ad-hoc signed |

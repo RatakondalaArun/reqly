@@ -1,0 +1,93 @@
+# Every push and pull request: format, analyze and unit tests once, then a
+# release build and the end-to-end flows on macOS, Windows and Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Format, analyze, test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: fvm
+        name: Read the pinned Flutter version
+        run: echo "flutter=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.flutter }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: make check FLUTTER=flutter DART=dart
+
+  desktop:
+    name: Build and flows (${{ matrix.os }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos
+            runner: macos-15
+          - os: windows
+            runner: windows-2022
+          - os: linux
+            runner: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: fvm
+        name: Read the pinned Flutter version
+        run: echo "flutter=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm.outputs.flutter }}
+          channel: stable
+          cache: true
+
+      - name: Linux build dependencies
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev \
+            libsecret-1-dev libkeybinder-3.0-dev xvfb
+
+      - run: flutter pub get
+
+      - name: Release build
+        working-directory: apps/reqly_app
+        run: flutter build ${{ matrix.os }} --release
+
+      # The end-to-end flows on this OS: real window, real HTTP client against a
+      # local server, temporary database, in-memory secrets.
+      - name: Integration flows
+        working-directory: apps/reqly_app
+        run: |
+          if [[ "${{ matrix.os }}" == linux ]]; then
+            xvfb-run -a flutter test integration_test/flows_test.dart -d linux
+          else
+            flutter test integration_test/flows_test.dart -d ${{ matrix.os }}
+          fi

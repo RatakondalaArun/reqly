@@ -1,0 +1,248 @@
+# Installers for every desktop OS.
+#
+# Push a tag v<version> (matching `version:` in apps/reqly_app/pubspec.yaml)
+# to build them and publish a GitHub release. Run it by hand (Actions, Release,
+# Run workflow) to build the same files as a workflow artifact without
+# publishing anything.
+#
+#   macOS    Reqly-<v>-macos.dmg                   universal (Apple silicon and Intel)
+#   Windows  Reqly-<v>-windows-x64-setup.exe       Inno Setup installer
+#            Reqly-<v>-windows-x64.zip             portable
+#   Linux    reqly_<v>_amd64.deb                   Debian, Ubuntu
+#            Reqly-<v>-linux-x86_64.AppImage       most distributions
+#            Reqly-<v>-linux-x64.tar.gz            portable
+#
+# Signing is optional and switches on when its secrets are set; see
+# docs/RELEASING.md. Without them the macOS app is ad-hoc signed and the
+# Windows files are unsigned, and both systems warn on first launch.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      flutter: ${{ steps.v.outputs.flutter }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Read the version and check the tag
+        run: |
+          version="$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' apps/reqly_app/pubspec.yaml)"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "flutter=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS dmg
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SIGN: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+      NOTARIZE: ${{ secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.version.outputs.flutter }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build
+        working-directory: apps/reqly_app
+        run: flutter build macos --release --build-name "$VERSION"
+
+      - name: Sign the app (Developer ID)
+        if: env.SIGN == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          app=apps/reqly_app/build/macos/Build/Products/Release/Reqly.app
+          codesign --force --deep --timestamp --options runtime \
+            --entitlements apps/reqly_app/macos/Runner/Release.entitlements \
+            --sign "$IDENTITY" "$app"
+          codesign --verify --deep --strict "$app"
+
+      - name: Disk image
+        run: packaging/macos/make_dmg.sh "$VERSION" dist
+
+      - name: Sign and notarise the disk image
+        if: env.SIGN == 'true' && env.NOTARIZE == 'true'
+        env:
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          dmg="dist/Reqly-$VERSION-macos.dmg"
+          codesign --force --timestamp --sign "$IDENTITY" "$dmg"
+          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqly-macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SIGN: ${{ secrets.WINDOWS_CERTIFICATE_PFX != '' }}
+      PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+      PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      # Git Bash would rewrite switches such as /f and /DAppVersion as paths.
+      MSYS_NO_PATHCONV: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.version.outputs.flutter }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build
+        working-directory: apps/reqly_app
+        run: flutter build windows --release --build-name "$VERSION"
+
+      # Flutter apps need the Visual C++ runtime. Shipping its DLLs next to
+      # reqly.exe (app-local deployment) saves users a separate download.
+      - name: Add the Visual C++ runtime
+        run: |
+          release=apps/reqly_app/build/windows/x64/runner/Release
+          for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$dll" "$release/"
+          done
+
+      - name: Find signtool
+        if: env.SIGN == 'true'
+        run: |
+          tool="$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*x64*' -name signtool.exe | sort | tail -1)"
+          echo "SIGNTOOL=$tool" >> "$GITHUB_ENV"
+          echo "$PFX" | base64 --decode > "$RUNNER_TEMP/cert.pfx"
+
+      - name: Sign reqly.exe
+        if: env.SIGN == 'true'
+        run: |
+          "$SIGNTOOL" sign /f "$RUNNER_TEMP/cert.pfx" /p "$PFX_PASSWORD" /fd sha256 \
+            /tr http://timestamp.digicert.com /td sha256 apps/reqly_app/build/windows/x64/runner/Release/reqly.exe
+
+      - name: Portable zip
+        run: |
+          mkdir -p dist
+          cd apps/reqly_app/build/windows/x64/runner/Release
+          7z a -tzip "$GITHUB_WORKSPACE/dist/Reqly-$VERSION-windows-x64.zip" . >/dev/null
+
+      - name: Installer
+        run: |
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [[ ! -x "$iscc" ]]; then choco install innosetup --no-progress -y; fi
+          "$iscc" /Qp "/DAppVersion=$VERSION" \
+            "/DSourceDir=$GITHUB_WORKSPACE\\apps\\reqly_app\\build\\windows\\x64\\runner\\Release" \
+            "/DOutputDir=$GITHUB_WORKSPACE\\dist" packaging\\windows\\reqly.iss
+
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        run: |
+          "$SIGNTOOL" sign /f "$RUNNER_TEMP/cert.pfx" /p "$PFX_PASSWORD" /fd sha256 \
+            /tr http://timestamp.digicert.com /td sha256 "dist/Reqly-$VERSION-windows-x64-setup.exe"
+          rm "$RUNNER_TEMP/cert.pfx"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqly-windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux packages
+    needs: version
+    # The oldest supported runner: binaries built here run on newer systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.version.outputs.flutter }}
+          channel: stable
+          cache: true
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev \
+            libsecret-1-dev libkeybinder-3.0-dev
+      - run: flutter pub get
+      - name: Build
+        working-directory: apps/reqly_app
+        run: flutter build linux --release --build-name "$VERSION"
+      - name: Packages
+        env:
+          REQLY_HOMEPAGE: ${{ github.server_url }}/${{ github.repository }}
+        run: packaging/linux/package.sh "$VERSION" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqly-linux
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: GitHub release
+    if: github.ref_type == 'tag'
+    needs: [version, macos, windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: reqly-*
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Reqly ${{ needs.version.outputs.version }}
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(needs.version.outputs.version, '-') }}
+          fail_on_unmatched_files: true

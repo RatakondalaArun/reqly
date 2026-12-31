@@ -218,7 +218,8 @@ class _CompareDialogState extends ConsumerState<_CompareDialog> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Sort keys', style: t.caption),
-                    Switch(
+                    RqSwitch(
+                      label: 'Sort keys',
                       value: _sortKeys,
                       onChanged: (v) {
                         setState(() => _sortKeys = v);
@@ -227,11 +228,24 @@ class _CompareDialogState extends ConsumerState<_CompareDialog> {
                     ),
                     const SizedBox(width: RqSpace.s),
                     Text('Changes only', style: t.caption),
-                    Switch(value: _changesOnly, onChanged: (v) => setState(() => _changesOnly = v)),
+                    RqSwitch(
+                      label: 'Changes only',
+                      value: _changesOnly,
+                      onChanged: (v) => setState(() => _changesOnly = v),
+                    ),
                   ],
                 ),
               ],
             ),
+            if (_all.length < RequestTab.keptResponses && (_all.firstOrNull?.seq ?? 1) > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: RqSpace.s),
+                child: Text(
+                  'Older responses were dropped to keep under '
+                  '${RequestTab.keptBytes ~/ (1024 * 1024)} MB of bodies in memory.',
+                  style: t.caption,
+                ),
+              ),
             const SizedBox(height: RqSpace.m),
             if (a != null && b != null)
               Container(

@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "dev.reqly" "\0"
             VALUE "FileDescription", "Reqly" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "reqly_app" "\0"
+            VALUE "InternalName", "reqly" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.reqly. All rights reserved." "\0"
-            VALUE "OriginalFilename", "reqly_app.exe" "\0"
+            VALUE "OriginalFilename", "reqly.exe" "\0"
             VALUE "ProductName", "Reqly" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

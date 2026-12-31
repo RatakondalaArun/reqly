@@ -14,6 +14,9 @@ enum ExecutionErrorKind {
   tooLarge,
   tooManyRedirects,
   fileNotFound,
+
+  /// The proxy could not be reached, or refused the request (407).
+  proxy,
   unknown,
 }
 
@@ -42,6 +45,7 @@ class ExecutionError {
     ExecutionErrorKind.tooLarge => 'Response too large',
     ExecutionErrorKind.tooManyRedirects => 'Too many redirects',
     ExecutionErrorKind.fileNotFound => 'File not found',
+    ExecutionErrorKind.proxy => 'Proxy error',
     ExecutionErrorKind.unknown => 'Request failed',
   };
 

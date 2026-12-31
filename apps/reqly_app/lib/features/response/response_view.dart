@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/tabs_controller.dart';
 import '../compare/compare_dialog.dart';
+import '../shell/shortcut_map.dart';
 
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
@@ -38,10 +40,10 @@ class ResponseView extends ConsumerWidget {
     return ColoredBox(
       color: c.panel,
       child: switch (tab.run) {
-        RunIdle() => const RqEmptyState(
+        RunIdle() => RqEmptyState(
           icon: Icons.send_outlined,
           title: 'Send a request to see the response',
-          message: 'Press ⌘↵ (Ctrl+Enter) to send. Paste a cURL command into the URL bar to fill every field.',
+          message: keys('Press ⌘↵ to send. Paste a cURL command into the URL bar to fill every field.'),
         ),
         RunInFlight(:final startedAt) => _Sending(
           startedAt: startedAt,
@@ -116,7 +118,14 @@ class _ErrorView extends StatelessWidget {
     final hint = switch (error.kind) {
       ExecutionErrorKind.dnsFailure => 'Check the host name and your network connection.',
       ExecutionErrorKind.connectionRefused => 'Is the server running, and on this port?',
-      ExecutionErrorKind.timeout => 'Raise the timeout in the request Settings tab, or check the server.',
+      ExecutionErrorKind.timeout =>
+        'Raise the timeout in the request Settings tab or for every request in Settings, or check the server.',
+      ExecutionErrorKind.proxy => 'Check the proxy host, port, user name and password in Settings, Proxy.',
+      ExecutionErrorKind.tooLarge => 'Raise the response size limit in Settings, or ask the server for less.',
+      ExecutionErrorKind.tooManyRedirects =>
+        'The server may redirect in a loop. Raise Maximum redirects in Settings, or turn off Follow redirects.',
+      ExecutionErrorKind.fileNotFound => 'Pick the file again in the Body tab: it was moved or deleted.',
+      ExecutionErrorKind.connectionFailed => 'Check your network connection, VPN and firewall.',
       ExecutionErrorKind.tlsError =>
         'For a local server with a self-signed certificate, turn off TLS checks in the Settings tab.',
       ExecutionErrorKind.invalidUrl =>
@@ -187,9 +196,11 @@ class _ResponseBodyState extends State<_ResponseBody> {
   _ResSection _section = _ResSection.body;
   bool _pretty = true;
   bool _wrap = false;
-  Uint8List? _bytes;
+  bool _loaded = false;
   String? _text;
   String? _prettyText;
+  RqCodeDocument? _rawDoc;
+  RqCodeDocument? _prettyDoc;
   bool _truncated = false;
   bool _binary = false;
   final _folds = RqCodeFoldController();
@@ -201,7 +212,7 @@ class _ResponseBodyState extends State<_ResponseBody> {
   }
 
   /// Bodies above this are shown as a prefix; the rest stays on disk.
-  static const _displayLimit = 5 * 1024 * 1024;
+  static const _displayLimit = 25 * 1024 * 1024;
 
   @override
   void initState() {
@@ -212,38 +223,21 @@ class _ResponseBodyState extends State<_ResponseBody> {
   Future<void> _load() async {
     final r = widget.response;
     final bytes = await r.body.readPrefix(_displayLimit);
-    final truncated = r.bodyBytes > bytes.length;
-    final type = (r.contentType ?? '').toLowerCase();
-    final textual =
-        type.isEmpty ||
-        type.startsWith('text/') ||
-        type.contains('json') ||
-        type.contains('xml') ||
-        type.contains('javascript') ||
-        type.contains('x-www-form-urlencoded') ||
-        type.contains('graphql');
-    final binary = !textual && bytes.take(1024).any((b) => b == 0);
-    String? text;
-    String? pretty;
-    if (!binary) {
-      text = r.encoding == utf8 ? utf8.decode(bytes, allowMalformed: true) : r.encoding.decode(bytes);
-      if (type.contains('json') || (type.isEmpty && text.trimLeft().startsWith(RegExp(r'[{\[]')))) {
-        if (!truncated) {
-          try {
-            pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(text));
-          } on FormatException {
-            pretty = null;
-          }
-        }
-      }
-    }
+    final body = await prepareBody(
+      bytes,
+      contentType: r.contentType,
+      encoding: r.encoding,
+      truncated: r.bodyBytes > bytes.length,
+    );
     if (!mounted) return;
     setState(() {
-      _bytes = bytes;
-      _text = text;
-      _prettyText = pretty;
-      _truncated = truncated;
-      _binary = binary;
+      _loaded = true;
+      _text = body.text;
+      _prettyText = body.pretty;
+      _rawDoc = body.rawDoc;
+      _prettyDoc = body.prettyDoc;
+      _truncated = body.truncated;
+      _binary = body.binary;
     });
   }
 
@@ -361,7 +355,7 @@ class _ResponseBodyState extends State<_ResponseBody> {
         Expanded(
           child: switch (_section) {
             _ResSection.body =>
-              _bytes == null
+              !_loaded
                   ? const Center(
                       child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                     )
@@ -373,7 +367,13 @@ class _ResponseBodyState extends State<_ResponseBody> {
                     )
                   : r.bodyBytes == 0
                   ? const RqEmptyState(title: 'Empty body')
-                  : RqCodeView(text: shown, language: _language, wrap: _wrap, foldController: _folds),
+                  : RqCodeView(
+                      text: shown,
+                      document: _pretty && _prettyText != null ? _prettyDoc : _rawDoc,
+                      language: _language,
+                      wrap: _wrap,
+                      foldController: _folds,
+                    ),
             _ResSection.headers => _Pairs(pairs: r.headers),
             _ResSection.cookies =>
               r.cookies.isEmpty
@@ -504,4 +504,81 @@ class _Timeline extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A response body ready to show.
+class PreparedBody {
+  const PreparedBody({
+    required this.truncated,
+    required this.binary,
+    this.text,
+    this.pretty,
+    this.rawDoc,
+    this.prettyDoc,
+  });
+
+  final bool truncated;
+  final bool binary;
+  final String? text;
+
+  /// Indented JSON, when the body is complete, valid JSON.
+  final String? pretty;
+  final RqCodeDocument? rawDoc;
+  final RqCodeDocument? prettyDoc;
+}
+
+/// Bodies above this are decoded, pretty-printed and split off the UI isolate.
+const prepareInIsolateAbove = 256 * 1024;
+
+/// Decodes [bytes] and, for JSON, pretty-prints it. Large bodies are prepared
+/// in a background isolate so the UI keeps drawing frames.
+Future<PreparedBody> prepareBody(
+  Uint8List bytes, {
+  required String? contentType,
+  required Encoding encoding,
+  required bool truncated,
+}) {
+  PreparedBody run() =>
+      _prepare(bytes, contentType, encoding, truncated, documents: bytes.length > prepareInIsolateAbove);
+  if (bytes.length <= prepareInIsolateAbove) return Future.value(run());
+  return Isolate.run(run, debugName: 'prepare body');
+}
+
+PreparedBody _prepare(
+  Uint8List bytes,
+  String? contentType,
+  Encoding encoding,
+  bool truncated, {
+  required bool documents,
+}) {
+  final type = (contentType ?? '').toLowerCase();
+  final textual =
+      type.isEmpty ||
+      type.startsWith('text/') ||
+      type.contains('json') ||
+      type.contains('xml') ||
+      type.contains('javascript') ||
+      type.contains('x-www-form-urlencoded') ||
+      type.contains('graphql');
+  final binary = !textual && bytes.take(1024).any((b) => b == 0);
+  if (binary) return PreparedBody(truncated: truncated, binary: true);
+  final text = encoding == utf8 ? utf8.decode(bytes, allowMalformed: true) : encoding.decode(bytes);
+  String? pretty;
+  if (!truncated && (type.contains('json') || (type.isEmpty && text.trimLeft().startsWith(RegExp(r'[{\[]'))))) {
+    try {
+      pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(text));
+    } on FormatException {
+      pretty = null;
+    }
+  }
+  final json = pretty != null || type.contains('json');
+  return PreparedBody(
+    truncated: truncated,
+    binary: false,
+    text: text,
+    pretty: pretty,
+    // Small bodies are split by the view itself.
+    rawDoc: documents ? RqCodeDocument.build(text, foldable: json) : null,
+    prettyDoc: documents && pretty != null ? RqCodeDocument.build(pretty, foldable: true) : null,
+  );
 }

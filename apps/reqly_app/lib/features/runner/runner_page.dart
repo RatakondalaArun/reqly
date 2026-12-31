@@ -319,14 +319,16 @@ class _Setup extends ConsumerWidget {
               ),
               labelled(
                 'Stop on first failure',
-                Switch(
+                RqSwitch(
+                  label: 'Stop on first failure',
                   value: config.stopOnFailure,
                   onChanged: busy ? null : (v) => runner.configure((cfg) => cfg.copyWith(stopOnFailure: v)),
                 ),
               ),
               labelled(
                 '4xx/5xx count as passed',
-                Switch(
+                RqSwitch(
+                  label: '4xx/5xx count as passed',
                   value: config.errorsPass,
                   onChanged: busy ? null : (v) => runner.configure((cfg) => cfg.copyWith(errorsPass: v)),
                 ),
@@ -519,6 +521,17 @@ class _RowDetailState extends State<_RowDetail> {
           Expanded(
             child: switch (_part) {
               _DetailPart.body when response == null => Center(child: Text(r.error ?? 'No response', style: t.caption)),
+              _DetailPart.body when !r.bodyKept => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(RqSpace.xl),
+                  child: Text(
+                    'The body of this row was not kept: the runner keeps bodies for the last '
+                    '${RunnerController.keptBodies} rows and for failed rows. Status, headers and size are still here.',
+                    style: t.caption,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
               _DetailPart.body when _body == null => const Center(child: LinearProgressIndicator(minHeight: 2)),
               _DetailPart.body => RqCodeView(
                 text: _body!,

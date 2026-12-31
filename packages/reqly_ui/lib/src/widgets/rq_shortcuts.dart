@@ -43,7 +43,11 @@ class RqShortcutSheet extends StatelessWidget {
             child: Text(s.label, style: t.body, overflow: TextOverflow.ellipsis),
           ),
           const SizedBox(width: RqSpace.s),
-          RqKbd(s.keys),
+          // Ctrl+Shift+… labels are long: shrink them rather than overflow.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: RqKbd(s.keys)),
+          ),
         ],
       ),
     );

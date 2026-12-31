@@ -142,7 +142,7 @@ class _CodegenDialogState extends ConsumerState<_CodegenDialog> {
                 children: [
                   Text('Include secret values', style: t.caption),
                   const SizedBox(width: RqSpace.s),
-                  Switch(value: _secrets, onChanged: _toggleSecrets),
+                  RqSwitch(label: 'Include secret values', value: _secrets, onChanged: _toggleSecrets),
                 ],
               ),
             ],

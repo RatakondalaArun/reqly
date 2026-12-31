@@ -12,7 +12,7 @@ DEVICE ?= macos
 .DEFAULT_GOAL := help
 
 .PHONY: help get format format-check analyze test test-core test-ui test-app gen gen-watch \
-        check run gallery build clean
+        check run gallery build clean integration perf bench dmg
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -20,11 +20,13 @@ help: ## List targets
 get: ## Resolve workspace dependencies
 	$(FLUTTER) pub get
 
+DART_SRC := packages $(APP)/lib $(APP)/test $(APP)/integration_test $(APP)/test_driver tool
+
 format: ## Format all Dart code
-	$(DART) format packages $(APP)/lib $(APP)/test
+	$(DART) format $(DART_SRC)
 
 format-check: ## Fail if any file needs formatting
-	$(DART) format --output=none --set-exit-if-changed packages $(APP)/lib $(APP)/test
+	$(DART) format --output=none --set-exit-if-changed $(DART_SRC)
 
 analyze: ## Analyze the whole workspace
 	$(FLUTTER) analyze
@@ -56,6 +58,24 @@ gallery: ## Run the reqly_ui widget gallery
 
 build: ## Release build for DEVICE
 	cd $(APP) && $(FLUTTER) build $(DEVICE) --release
+
+integration: ## End-to-end flows in the real app on DEVICE (CI runs all three OSes)
+	cd $(APP) && $(FLUTTER) test integration_test/flows_test.dart -d $(DEVICE)
+
+perf: ## Frame timings: 5,000-request tree and a 20 MB JSON body (profile mode)
+	cd $(APP) && $(FLUTTER) drive --profile -d $(DEVICE) --driver test_driver/perf_driver.dart \
+		--target integration_test/perf_tree_test.dart
+	cd $(APP) && $(FLUTTER) drive --profile -d $(DEVICE) --driver test_driver/perf_driver.dart \
+		--target integration_test/perf_body_test.dart
+
+bench: build ## Startup time and idle memory of the release build (build/bench/startup.json)
+	$(DART) run tool/bench.dart
+
+VERSION := $(shell sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' $(APP)/pubspec.yaml)
+
+dmg: ## macOS disk image in dist/ from a release build
+	cd $(APP) && $(FLUTTER) build macos --release
+	packaging/macos/make_dmg.sh $(VERSION) dist
 
 clean: ## Remove build outputs
 	cd $(APP) && $(FLUTTER) clean

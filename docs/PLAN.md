@@ -16,7 +16,7 @@ The approved UI prototype is at <https://claude.ai/artifact/NSgsQmeU6y7qYM52SUpJ
 | 4 Environments | Variables per scope, keychain secrets, switcher, autocomplete, folder auth UI, request-variables editor (added) ([PHASE4.md](PHASE4.md)) | Done (see `PROGRESS.md`) |
 | 5 Import and export | Postman v2.0/2.1, OpenAPI 3.0/3.1 (`{id}` path params map to path variables), native format, compatibility report | Done ([PHASE5.md](PHASE5.md), see `PROGRESS.md`) |
 | 6 Productivity | Search, favourites, runner, chaining, code generation, compare, proxy settings, global hotkey ([PHASE6.md](PHASE6.md)) | Done |
-| 7 Polish | Profiling, accessibility pass, Windows and Linux builds | Not started |
+| 7 Polish | Profiling, memory, accessibility pass, Windows and Linux builds, error messages ([PHASE7.md](PHASE7.md)) | Built, not committed |
 
 ## Where the code differs from the plan
 

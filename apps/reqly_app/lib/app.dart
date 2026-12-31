@@ -57,6 +57,8 @@ class _ReqlyAppState extends ConsumerState<ReqlyApp> {
   @override
   void initState() {
     super.initState();
+    // Quick Request first: the URL field has focus as soon as it is on screen.
+    urlFocusNode.requestFocus();
     // Keep the system-wide shortcut in step with Settings.
     ref.listenManual(
       prefsProvider.select((p) => p.hotkeyEnabled ? p.hotkey : null),
@@ -100,6 +102,10 @@ class _ReqlyAppState extends ConsumerState<ReqlyApp> {
     darkTheme: RqTheme.dark(),
     themeMode: ref.watch(themeModeProvider),
     routerConfig: _router,
-    builder: (context, child) => RqToaster(child: child ?? const SizedBox.shrink()),
+    builder: (context, child) {
+      // Reduce motion (macOS), Show animations off (Windows), GTK animations off (Linux).
+      RqMotion.reduced = MediaQuery.disableAnimationsOf(context);
+      return RqToaster(child: child ?? const SizedBox.shrink());
+    },
   );
 }

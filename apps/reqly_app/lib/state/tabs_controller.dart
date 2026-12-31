@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reqly_core/reqly_core.dart';
 
+import '../data/body_files.dart';
 import '../data/repositories/repositories.dart';
 import '../features/chaining/extraction.dart';
 import 'providers.dart';
@@ -57,6 +58,23 @@ class RequestTab {
 
   /// How many responses a tab keeps for Compare.
   static const keptResponses = 5;
+
+  /// In-memory body bytes a tab keeps for Compare. Bodies spilled to disk do
+  /// not count.
+  static const keptBytes = 32 * 1024 * 1024;
+
+  /// Drops the oldest responses until the in-memory bodies fit [keptBytes].
+  /// The newest is always kept.
+  static List<ResponseSnapshot> capResponses(List<ResponseSnapshot> list) {
+    int memory(ResponseSnapshot s) => s.response.body is InMemoryBody ? s.response.bodyBytes : 0;
+    var total = list.fold<int>(0, (sum, s) => sum + memory(s));
+    var start = 0;
+    while (total > keptBytes && start < list.length - 1) {
+      total -= memory(list[start]);
+      start++;
+    }
+    return start == 0 ? list : list.sublist(start);
+  }
 
   final String id;
   final RequestSpec spec;
@@ -142,10 +160,28 @@ class TabsController extends Notifier<TabsState> {
   }
 
   void _set(TabsState next, {bool persist = true}) {
+    final before = state.tabs;
     state = next;
+    _holdBodies(before, next.tabs);
     if (persist) {
       _persist?.cancel();
       _persist = Timer(const Duration(milliseconds: 400), _save);
+    }
+  }
+
+  /// Tells [BodyFiles] which spilled response files each tab still holds.
+  void _holdBodies(List<RequestTab> before, List<RequestTab> after) {
+    final files = ref.read(bodyFilesProvider);
+    final ids = {for (final t in after) t.id};
+    for (final t in before) {
+      if (!ids.contains(t.id)) files.release('tab:${t.id}');
+    }
+    for (final t in after) {
+      final run = t.run;
+      files.hold('tab:${t.id}', [
+        if (run case RunDone(outcome: ExecutionSuccess(:final response))) response,
+        for (final r in t.responses) r.response,
+      ]);
     }
   }
 
@@ -316,10 +352,10 @@ class TabsController extends Notifier<TabsState> {
         var responses = t.responses;
         if (outcome case ExecutionSuccess(:final response, :final elapsed)) {
           final seq = (responses.lastOrNull?.seq ?? 0) + 1;
-          responses = [
+          responses = RequestTab.capResponses([
             ...responses.skip(responses.length >= RequestTab.keptResponses ? 1 : 0),
             ResponseSnapshot(seq, DateTime.now(), response, elapsed),
-          ];
+          ]);
         }
         return t.copyWith(run: RunDone(outcome, resolved), responses: responses);
       }, persist: false);

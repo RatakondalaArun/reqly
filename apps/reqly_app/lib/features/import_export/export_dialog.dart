@@ -210,7 +210,11 @@ class _ExportDialogState extends ConsumerState<_ExportDialog> {
           const SizedBox(height: RqSpace.m),
           Row(
             children: [
-              Switch(value: _secrets, onChanged: secrets == 0 ? null : _toggleSecrets),
+              RqSwitch(
+                label: 'Include secret values',
+                value: _secrets,
+                onChanged: secrets == 0 ? null : _toggleSecrets,
+              ),
               const SizedBox(width: RqSpace.s),
               Expanded(
                 child: Column(

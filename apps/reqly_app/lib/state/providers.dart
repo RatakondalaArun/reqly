@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
 
+import '../data/body_files.dart';
 import '../data/db/database.dart';
 import '../data/repositories/environment_repository.dart';
 import '../data/repositories/repositories.dart';
@@ -53,6 +54,31 @@ class SecretStatusController extends Notifier<({int revision, bool available})> 
   }
 
   Future<void> retry() => ref.read(secretStoreProvider).load();
+}
+
+/// How many secret variables have no value in the keychain, counted at
+/// launch. More than zero means the keychain lost them: on Windows the
+/// encrypted file is deleted when it cannot be decrypted (a new user profile
+/// or machine); elsewhere the keychain was reset. Zero once dismissed.
+class LostSecretsController extends Notifier<int> {
+  LostSecretsController([this._initial = 0]);
+
+  final int _initial;
+
+  @override
+  int build() => _initial;
+
+  void dismiss() => state = 0;
+}
+
+final lostSecretsProvider = NotifierProvider<LostSecretsController, int>(LostSecretsController.new);
+
+/// Counts secret variables whose value is missing from [secrets]. Zero when
+/// the keychain could not be read at all: the other banner covers that.
+Future<int> countLostSecrets(AppDatabase db, SecretStore secrets) async {
+  if (!secrets.ready) return 0;
+  final rows = await (db.select(db.variables)..where((v) => v.secret.equals(true))).get();
+  return rows.where((v) => secrets.peek(SecretStore.variableKey(v.id)) == null).length;
 }
 
 final secretStatusProvider = NotifierProvider<SecretStatusController, ({int revision, bool available})>(
@@ -128,7 +154,8 @@ class FavouritesOpenController extends Notifier<bool> {
 final favouritesOpenProvider = NotifierProvider<FavouritesOpenController, bool>(FavouritesOpenController.new);
 
 final executorProvider = Provider<RequestExecutor>((ref) {
-  final executor = IoRequestExecutor();
+  final dir = ref.read(bodyFilesProvider).dir;
+  final executor = IoRequestExecutor(tempDir: dir.existsSync() ? dir : null);
   ref.onDispose(executor.close);
   return executor;
 });

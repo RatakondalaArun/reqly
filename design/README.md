@@ -31,7 +31,7 @@ The source of truth in code is `packages/reqly_ui/lib/src/tokens/`. Values below
 | lineStrong | `#2E343C` | `#CDD2D9` |
 | text | `#E6E8EB` | `#14171B` |
 | muted | `#9AA2AD` | `#59616C` |
-| faint | `#5D6570` | `#8A929C` |
+| faint | `#7D858F` | `#68707A` |
 | accent | `#8EA6FF` | `#3550D8` |
 | onAccent | `#0C0E11` | `#FFFFFF` |
 

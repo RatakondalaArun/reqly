@@ -22,12 +22,24 @@ class SystemHotkeyService implements HotkeyService {
       await hotKeyManager.unregister(old);
     }
     if (combo == null) return;
+    if (waylandSession(Platform.environment)) {
+      // keybinder grabs keys through X11; a Wayland compositor does not pass
+      // them on, so registering would quietly do nothing.
+      throw const FormatException(
+        'Global shortcuts do not work in a Wayland session. Use your desktop\'s keyboard settings to run Reqly instead.',
+      );
+    }
     final hotKey = parseHotkey(combo);
     if (hotKey == null) throw const FormatException('That combination cannot be used.');
     await hotKeyManager.register(hotKey, keyDownHandler: (_) => onPressed());
     _current = hotKey;
   }
 }
+
+/// True on Linux under a Wayland compositor, where X11 key grabs (keybinder,
+/// used by hotkey_manager) do not see keys pressed in other apps.
+bool waylandSession(Map<String, String> env) =>
+    Platform.isLinux && (env['XDG_SESSION_TYPE'] == 'wayland' || (env['WAYLAND_DISPLAY'] ?? '').isNotEmpty);
 
 /// `ctrl+alt+space` → a system-scope [HotKey], or null when malformed.
 HotKey? parseHotkey(String combo) {
