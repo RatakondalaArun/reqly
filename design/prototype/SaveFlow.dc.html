@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly — Save request</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; font-family: Inter, system-ui, sans-serif; font-size: 13px; color: #E6E8EB">
+  <dc-import name="Main" hint-size="100%,900px"></dc-import>
+  <div style="position: absolute; inset: 0; background: rgba(5,6,8,.62); display: flex; align-items: center; justify-content: center; padding: 24px">
+    <div role="dialog" aria-labelledby="saveTitle" style="width: 560px; max-width: 100%; background: #111418; border: 1px solid #2E343C; border-radius: 12px; box-shadow: 0 24px 64px rgba(0,0,0,.5); display: flex; flex-direction: column">
+      <div style="padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #22272E">
+        <h1 id="saveTitle" style="margin: 0; font-size: 15px; font-weight: 600">Save request</h1>
+        <p style="margin: 0; color: #9AA2AD">Quick requests stay in history until you save them.</p>
+      </div>
+      <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="reqName" style="font-size: 12px; color: #9AA2AD">Name</label>
+          <input id="reqName" value="Get users" style="height: 36px; padding: 0 12px; border: 1px solid #8EA6FF; border-radius: 8px; background: #181C21; outline: none; box-shadow: 0 0 0 3px rgba(142,166,255,.18)">
+        </div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: #9AA2AD">Project</span>
+            <div style="border: 1px solid #22272E; border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 2px; height: 220px">
+              <sc-for list="{{projects}}" as="p" hint-placeholder-count="3">
+                <button onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button>
+              </sc-for>
+              <button style="margin-top: auto; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #8EA6FF; text-align: left">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New project</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: #9AA2AD">Collection or folder</span>
+            <div style="border: 1px solid #22272E; border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 2px; height: 220px">
+              <sc-for list="{{folders}}" as="f" hint-placeholder-count="5">
+                <button onClick="{{f.pick}}" style="{{f.style}}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="flex-shrink: 0"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>{{f.label}}</button>
+              </sc-for>
+              <button style="margin-top: auto; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #8EA6FF; text-align: left">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New folder here</button>
+            </div>
+          </div>
+        </div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA2AD">Saves to <span style="color: #E6E8EB">{{path}}</span></div>
+      </div>
+      <div style="padding: 14px 20px; border-top: 1px solid #22272E; display: flex; justify-content: flex-end; gap: 8px">
+        <a href="Main.dc.html" style="height: 34px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid #22272E; border-radius: 8px; text-decoration: none">Cancel</a>
+        <a href="Main.dc.html" style="height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 8px; background: #8EA6FF; color: #0C0E11; font-weight: 600; text-decoration: none">Save <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; opacity: .7">⌘↵</span></a>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { project: 'Glance API', folder: 'Users' }; }
+  renderVals() {
+    const s = this.state;
+    const row = (on, pad) => 'height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 ' + pad + 'px; border: 0; border-radius: 6px; text-align: left; background: ' + (on ? 'rgba(142,166,255,.14)' : 'transparent') + '; color: ' + (on ? '#8EA6FF' : '#E6E8EB') + ';';
+    const projects = ['Glance API', 'Billing service', 'Scratch'].map((label) => ({ label, style: row(s.project === label, 10), pick: () => this.setState({ project: label }) }));
+    const folders = [['(project root)', 10], ['Authentication', 10], ['Users', 10], ['Admin', 30], ['Cameras', 10]].map(([label, pad]) => ({ label, style: row(s.folder === label, pad), pick: () => this.setState({ folder: label }) }));
+    const parent = s.folder === 'Admin' ? 'Users / Admin' : s.folder === '(project root)' ? '' : s.folder;
+    return { projects, folders, path: [s.project, parent, 'Get users'].filter(Boolean).join(' / ') };
+  }
+}
+</script>
+</body>
+</html>

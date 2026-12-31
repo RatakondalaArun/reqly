@@ -1,0 +1,60 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reqly_app/data/db/database.dart';
+import 'package:reqly_app/data/repositories/repositories.dart';
+import 'package:reqly_app/state/providers.dart';
+import 'package:reqly_app/state/tabs_controller.dart';
+import 'package:reqly_core/reqly_core.dart';
+
+AppDatabase memoryDb() => AppDatabase(NativeDatabase.memory());
+
+/// Answers every request with 200 and a JSON echo; records what it got.
+class FakeExecutor implements RequestExecutor {
+  final List<ResolvedRequest> sent = [];
+  ExecutionOutcome Function(ResolvedRequest)? respond;
+
+  @override
+  Future<ExecutionOutcome> execute(ResolvedRequest request, {CancelToken? cancel}) async {
+    sent.add(request);
+    if (respond != null) return respond!(request);
+    final body = Uint8List.fromList(utf8.encode('{"ok":true}'));
+    return ExecutionSuccess(
+      ResponseData(
+        statusCode: 200,
+        reason: 'OK',
+        headers: const [('content-type', 'application/json')],
+        cookies: const [],
+        body: InMemoryBody(body),
+        wireBytes: body.length,
+        timing: const Timing(timeToFirstByte: Duration(milliseconds: 5), total: Duration(milliseconds: 8)),
+        redirects: const [],
+        finalUri: request.uri,
+        method: request.method,
+      ),
+      startedAt: DateTime.now(),
+      elapsed: const Duration(milliseconds: 8),
+    );
+  }
+
+  @override
+  void close() {}
+}
+
+Future<ProviderContainer> testContainer(
+  AppDatabase db,
+  FakeExecutor executor, {
+  List<StoredTab> restored = const [],
+}) async {
+  final projectId = await WorkspaceRepository(db).ensureDefaultProject();
+  return ProviderContainer(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      projectIdProvider.overrideWithValue(projectId),
+      executorProvider.overrideWithValue(executor),
+      tabsProvider.overrideWith(() => TabsController(restored)),
+    ],
+  );
+}

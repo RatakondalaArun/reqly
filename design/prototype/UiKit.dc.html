@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>reqly_ui — component library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 48px 56px; background: #0C0E11; color: #E6E8EB; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; align-items: flex-end; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span class="mono" style="font-size: 12px; color: #8EA6FF">packages/reqly_ui</span>
+      <h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Component library</h1>
+      <p style="margin: 0; color: #9AA2AD; max-width: 720px; line-height: 1.6">A separate Dart package with no app logic: tokens, theme and widgets only. The app depends on it; it depends on nothing but Flutter.</p>
+    </div>
+  </div>
+
+  <!-- Tokens -->
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">Color · dark <span class="mono" style="font-weight: 400; color: #9AA2AD">RqColors.dark</span></h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{dark}}" as="c" hint-placeholder-count="8">
+          <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{c.sw}}"></span><span style="font-size: 11.5px">{{c.name}}</span><span class="mono" style="font-size: 11px; color: #9AA2AD">{{c.hex}}</span></div>
+        </sc-for>
+      </div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #E3E6EA; border-radius: 12px; background: #FFFFFF; color: #14171B; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">Color · light <span class="mono" style="font-weight: 400; color: #59616C">RqColors.light</span></h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{light}}" as="c" hint-placeholder-count="8">
+          <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{c.sw}}"></span><span style="font-size: 11.5px">{{c.name}}</span><span class="mono" style="font-size: 11px; color: #59616C">{{c.hex}}</span></div>
+        </sc-for>
+      </div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">Type, space, radius</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Title 18 / 600</span>
+        <span style="font-size: 13px; font-weight: 500">Body 13 / 500 · Inter</span>
+        <span style="font-size: 12px; color: #9AA2AD">Caption 12 / 400</span>
+        <span class="mono" style="font-size: 12.5px">Code 12.5 · JetBrains Mono</span>
+      </div>
+      <div class="mono" style="font-size: 11.5px; color: #9AA2AD; line-height: 1.8">space 2 · 4 · 6 · 8 · 12 · 16 · 20 · 28<br>radius 4 · 6 · 8 · 12<br>control height 28 (compact) · 32 · 38 (URL bar)</div>
+    </section>
+  </div>
+
+  <!-- Method + status -->
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqMethodBadge</h2>
+      <div class="mono" style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; font-weight: 600">
+        <span style="color: #4ADE80">GET</span><span style="color: #FBBF24">POST</span><span style="color: #60A5FA">PUT</span><span style="color: #C084FC">PATCH</span><span style="color: #F87171">DELETE</span><span style="color: #9AA2AD">HEAD</span><span style="color: #2DD4BF">OPTIONS</span>
+      </div>
+      <span style="font-size: 12px; color: #9AA2AD">Text-only color, fixed width in lists so URLs align.</span>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqStatusPill</h2>
+      <div class="mono" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px">
+        <span style="padding: 2px 8px; border-radius: 5px; background: rgba(74,222,128,.12); color: #4ADE80">200 OK</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: rgba(96,165,250,.12); color: #60A5FA">304 Not Modified</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: rgba(251,191,36,.12); color: #FBBF24">404 Not Found</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: rgba(248,113,113,.12); color: #F87171">500 Server Error</span>
+        <span style="padding: 2px 8px; border-radius: 5px; background: #181C21; color: #9AA2AD">Timed out · 30 s</span>
+      </div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqKbd · RqTooltip</h2>
+      <div class="mono" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px">
+        <span style="padding: 2px 7px; border: 1px solid #2E343C; border-radius: 4px">⌘K</span><span style="padding: 2px 7px; border: 1px solid #2E343C; border-radius: 4px">⌘↵</span><span style="padding: 2px 7px; border: 1px solid #2E343C; border-radius: 4px">⌘S</span><span style="padding: 2px 7px; border: 1px solid #2E343C; border-radius: 4px">⌘N</span><span style="padding: 2px 7px; border: 1px solid #2E343C; border-radius: 4px">⌘E</span>
+      </div>
+      <span style="font-size: 12px; color: #9AA2AD">Shows Ctrl on Windows and Linux automatically.</span>
+    </section>
+  </div>
+
+  <!-- Controls -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 16px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqButton · RqIconButton · RqSegmented</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <button style="height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: #8EA6FF; color: #0C0E11; font-weight: 600">Primary</button>
+        <button style="height: 32px; padding: 0 14px; border: 1px solid #2E343C; border-radius: 7px; background: #181C21">Secondary</button>
+        <button style="height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #8EA6FF">Ghost</button>
+        <button style="height: 32px; padding: 0 14px; border: 1px solid rgba(248,113,113,.4); border-radius: 7px; background: transparent; color: #F87171">Danger</button>
+        <button style="height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: #8EA6FF; color: #0C0E11; font-weight: 600; opacity: .45">Disabled</button>
+        <button aria-label="Copy" style="width: 32px; height: 32px; border: 1px solid #2E343C; border-radius: 7px; background: #181C21; display: inline-flex; align-items: center; justify-content: center; color: #9AA2AD"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg></button>
+      </div>
+      <div style="display: inline-flex; align-self: flex-start; padding: 3px; gap: 2px; border-radius: 8px; background: #181C21">
+        <span style="padding: 4px 12px; border-radius: 6px; background: #2E343C; font-weight: 500">Pretty</span><span style="padding: 4px 12px; color: #9AA2AD">Raw</span><span style="padding: 4px 12px; color: #9AA2AD">Tree</span>
+      </div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqTextField · RqVariableField</h2>
+      <div style="height: 32px; display: flex; align-items: center; padding: 0 10px; border: 1px solid #2E343C; border-radius: 7px; background: #181C21; color: #5D6570">Placeholder</div>
+      <div style="height: 32px; display: flex; align-items: center; padding: 0 10px; border: 1px solid #8EA6FF; border-radius: 7px; background: #181C21; box-shadow: 0 0 0 3px rgba(142,166,255,.18)">Focused</div>
+      <div class="mono" style="height: 32px; display: flex; align-items: center; padding: 0 10px; border: 1px solid #2E343C; border-radius: 7px; background: #181C21; font-size: 12.5px"><span style="padding: 1px 4px; border-radius: 4px; background: rgba(142,166,255,.14); color: #8EA6FF">{{v1}}</span>/v1/<span style="padding: 1px 4px; border-radius: 4px; background: rgba(248,113,113,.14); color: #F87171; text-decoration: underline wavy">{{v2}}</span></div>
+      <span style="font-size: 12px; color: #9AA2AD">Known variables tint blue; unresolved ones tint red with a wavy underline. Hover shows the resolved value and its scope.</span>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqKeyValueTable</h2>
+      <div class="mono" style="display: flex; flex-direction: column; font-size: 12px">
+        <div style="display: grid; grid-template-columns: 22px 1fr 1fr; gap: 8px; height: 30px; align-items: center; border-bottom: 1px solid #22272E"><span style="width: 14px; height: 14px; border-radius: 4px; background: #8EA6FF"></span><span>page</span><span>1</span></div>
+        <div style="display: grid; grid-template-columns: 22px 1fr 1fr; gap: 8px; height: 30px; align-items: center; border-bottom: 1px solid #22272E; color: #5D6570"><span style="width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid #2E343C; box-sizing: border-box"></span><span style="text-decoration: line-through">role</span><span style="text-decoration: line-through">operator</span></div>
+        <div style="display: grid; grid-template-columns: 22px 1fr 1fr; gap: 8px; height: 30px; align-items: center; color: #5D6570"><span></span><span>Add…</span><span></span></div>
+      </div>
+      <span style="font-size: 12px; color: #9AA2AD">Used for params, headers, form fields, variables. Bulk-edit mode swaps to a text area.</span>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqTabBar · RqTreeRow</h2>
+      <div style="display: flex; border-bottom: 1px solid #22272E">
+        <span style="padding: 8px 12px; box-shadow: inset 0 -2px 0 #8EA6FF">Params <span style="color: #9AA2AD; font-size: 11px">2</span></span><span style="padding: 8px 12px; color: #9AA2AD">Headers</span><span style="padding: 8px 12px; color: #9AA2AD">Body</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px">▾ Users</span>
+        <span style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 28px; border-radius: 6px; background: #181C21"><span class="mono" style="font-size: 10.5px; color: #4ADE80; width: 40px">GET</span>Get users</span>
+      </div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqCodeView · RqJsonTree</h2>
+      <pre class="mono" style="margin: 0; padding: 10px; border-radius: 8px; background: #181C21; font-size: 12px; line-height: 1.7"><span style="color: #5D6570">1 </span>{
+<span style="color: #5D6570">2 </span>  <span style="color: #8EA6FF">"total"</span>: <span style="color: #FCD34D">48</span>,
+<span style="color: #5D6570">3 </span>  <span style="color: #8EA6FF">"data"</span>: <span style="color: #9AA2AD">[ … 20 items ]</span>
+<span style="color: #5D6570">4 </span>}</pre>
+      <span style="font-size: 12px; color: #9AA2AD">Virtualized lines; highlighting runs off the UI thread.</span>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqBanner (paste detection)</h2>
+      <div style="padding: 10px 12px; border-radius: 8px; background: rgba(142,166,255,.10); display: flex; align-items: center; gap: 10px">
+        <span style="flex: 1">Looks like a cURL command.</span>
+        <span style="color: #8EA6FF; font-weight: 500">Parse it</span><span style="color: #9AA2AD">Keep as text</span>
+      </div>
+      <div style="padding: 10px 12px; border-radius: 8px; background: rgba(251,191,36,.10); color: #FCD34D">TLS verification is off for this request.</div>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqSplitPane</h2>
+      <div style="height: 92px; display: flex; border: 1px solid #22272E; border-radius: 8px; overflow: hidden">
+        <div style="flex: 1; background: #181C21"></div>
+        <div style="width: 5px; background: #8EA6FF"></div>
+        <div style="flex: 1.2; background: #181C21"></div>
+      </div>
+      <span style="font-size: 12px; color: #9AA2AD">Drag or use arrow keys. Double-click collapses. Sizes persist per window.</span>
+    </section>
+    <section style="padding: 20px; border: 1px solid #22272E; border-radius: 12px; background: #111418; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600">RqDialog · RqCommandPalette · RqToast</h2>
+      <div style="padding: 10px; border: 1px solid #2E343C; border-radius: 10px; background: #181C21; display: flex; flex-direction: column; gap: 6px">
+        <span style="color: #9AA2AD">› users</span>
+        <span style="padding: 5px 8px; border-radius: 6px; background: rgba(142,166,255,.14)"><span class="mono" style="color: #4ADE80; font-size: 11px">GET</span> Get users <span style="color: #9AA2AD; font-size: 12px">· Glance API / Users</span></span>
+      </div>
+      <span style="align-self: flex-start; padding: 8px 12px; border-radius: 8px; background: #2E343C; font-size: 12.5px">Saved to Glance API / Users</span>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1460}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sw = (hex, border) => 'height: 40px; border-radius: 8px; background: ' + hex + '; border: 1px solid ' + border + ';';
+    const mk = (rows, border) => rows.map(([name, hex]) => ({ name, hex, sw: sw(hex, border) }));
+    return {
+      v1: '{{base_url}}', v2: '{{tenant_id}}',
+      dark: mk([['bg', '#0C0E11'], ['panel', '#111418'], ['raised', '#181C21'], ['line', '#22272E'], ['text', '#E6E8EB'], ['muted', '#9AA2AD'], ['accent', '#8EA6FF'], ['danger', '#F87171']], '#2E343C'),
+      light: mk([['bg', '#F3F4F6'], ['panel', '#FFFFFF'], ['raised', '#F6F7F9'], ['line', '#E3E6EA'], ['text', '#14171B'], ['muted', '#59616C'], ['accent', '#3550D8'], ['danger', '#B91C1C']], '#CDD2D9')
+    };
+  }
+}
+</script>
+</body>
+</html>

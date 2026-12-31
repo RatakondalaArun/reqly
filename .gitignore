@@ -1,0 +1,15 @@
+
+# FVM Version Cache
+.fvm/
+# Dart / Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.DS_Store
+coverage/
+**/Flutter/ephemeral/
+**/Pods/
+**/xcuserdata/

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly — History</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width: 100%; height: 900px; display: flex; flex-direction: column; background: #0C0E11; color: #E6E8EB; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+  <header style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 84px; border-bottom: 1px solid #22272E; background: #111418">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 6px; text-decoration: none; color: #9AA2AD">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Workspace</a>
+    <span style="color: #5D6570">/</span>
+    <h1 style="margin: 0; font-size: 13px; font-weight: 600">History</h1>
+    <span style="margin-left: auto; font-size: 12px; color: #9AA2AD">Keeping 30 days · response bodies off</span>
+    <button style="height: 28px; padding: 0 10px; border: 1px solid #22272E; border-radius: 7px; background: #181C21; color: #F87171">Clear history</button>
+  </header>
+  <div style="padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #22272E">
+    <label for="hsearch" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search history</label>
+    <div style="width: 320px; max-width: 100%; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #2E343C; border-radius: 8px; background: #181C21; color: #9AA2AD">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input id="hsearch" placeholder="Filter by URL or body text" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent">
+    </div>
+    <div style="display: flex; gap: 4px; flex-wrap: wrap">
+      <sc-for list="{{methodChips}}" as="c" hint-placeholder-count="5">
+        <button onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 4px; flex-wrap: wrap">
+      <sc-for list="{{statusChips}}" as="c" hint-placeholder-count="4">
+        <button onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+    <div style="flex: 999 1 560px; min-width: 0; overflow: auto">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+        <sc-if value="{{r.isHeader}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 14px 16px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #9AA2AD">{{r.day}}</div>
+        </sc-if>
+        <sc-if value="{{r.isRow}}" hint-placeholder-val="{{true}}">
+          <button onClick="{{r.pick}}" style="{{r.style}}">
+            <span class="mono" style="{{r.mStyle}}">{{r.method}}</span>
+            <span class="mono" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.url}}</span>
+            <span class="mono" style="{{r.sStyle}}">{{r.status}}</span>
+            <span class="mono" style="width: 70px; text-align: right; color: #9AA2AD">{{r.dur}}</span>
+            <span class="mono" style="width: 64px; text-align: right; color: #9AA2AD">{{r.size}}</span>
+            <span style="width: 56px; text-align: right; color: #9AA2AD">{{r.at}}</span>
+          </button>
+        </sc-if>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 48px 16px; text-align: center; color: #9AA2AD">No requests match these filters.</div>
+      </sc-if>
+    </div>
+    <aside aria-label="Selected request" style="width: 380px; flex-shrink: 0; border-left: 1px solid #22272E; background: #111418; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+      <div class="mono" style="display: flex; gap: 10px; align-items: baseline"><span style="{{sel.mStyle}}">{{sel.method}}</span><span style="font-size: 12.5px; word-break: break-all">{{sel.url}}</span></div>
+      <div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: 8px; font-size: 12.5px">
+        <span style="color: #9AA2AD">Status</span><span class="mono" style="{{sel.sStyle}}">{{sel.status}}</span>
+        <span style="color: #9AA2AD">Duration</span><span class="mono">{{sel.dur}}</span>
+        <span style="color: #9AA2AD">Size</span><span class="mono">{{sel.size}}</span>
+        <span style="color: #9AA2AD">Source</span><span>{{sel.source}}</span>
+        <span style="color: #9AA2AD">Environment</span><span>Development</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+        <a href="Main.dc.html" style="height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #8EA6FF; color: #0C0E11; font-weight: 600; text-decoration: none">Re-run</a>
+        <a href="Main.dc.html" style="height: 34px; display: flex; align-items: center; justify-content: center; border: 1px solid #2E343C; border-radius: 8px; text-decoration: none">Open in new tab</a>
+        <a href="SaveFlow.dc.html" style="height: 34px; display: flex; align-items: center; justify-content: center; border: 1px solid #2E343C; border-radius: 8px; text-decoration: none">Save to collection</a>
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #9AA2AD; line-height: 1.6">History stores the full request. Response bodies are kept only when you turn that on in Settings.</p>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { m: 'All', st: 'All', sel: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const mc = { GET: '#4ADE80', POST: '#FBBF24', PUT: '#60A5FA', PATCH: '#C084FC', DELETE: '#F87171' };
+    const scol = (c) => c < 300 ? '#4ADE80' : c < 500 ? '#FBBF24' : '#F87171';
+    const all = [
+      ['Today', 'GET', 'http://localhost:8080/api/v1/users?page=1&limit=20', 200, '142 ms', '4.2 KB', '08:07', 'Collection · Users / Get users'],
+      ['Today', 'POST', 'http://localhost:8080/api/v1/auth/login', 200, '388 ms', '812 B', '08:03', 'Collection · Authentication / Login'],
+      ['Today', 'GET', 'http://localhost:8080/api/v1/cameras/cam_8812', 404, '96 ms', '143 B', '07:55', 'Quick request'],
+      ['Today', 'PATCH', 'http://localhost:8080/api/v1/users/u_1042', 200, '201 ms', '1.1 KB', '07:41', 'Collection · Users / Update user'],
+      ['Today', 'DELETE', 'http://localhost:8080/api/v1/users/u_2291', 500, '1.2 s', '310 B', '07:12', 'Quick request'],
+      ['Yesterday', 'GET', 'https://staging.glance.io/v1/cameras?site=site_blr_02', 200, '611 ms', '38.4 KB', '18:22', 'Collection · Cameras / List cameras'],
+      ['Yesterday', 'POST', 'https://staging.glance.io/v1/cameras', 201, '455 ms', '2.0 KB', '18:10', 'Collection · Cameras / Create camera'],
+      ['Yesterday', 'PUT', 'https://staging.glance.io/v1/cameras/cam_7701', 409, '230 ms', '201 B', '17:58', 'Collection · Cameras / Update camera'],
+      ['Yesterday', 'GET', 'https://httpbin.org/anything', 200, '702 ms', '1.4 KB', '11:30', 'Quick request']
+    ].map(([day, method, url, status, dur, size, at, source], i) => ({ i, day, method, url, status, dur, size, at, source }));
+    const pass = (r) => (s.m === 'All' || r.method === s.m) && (s.st === 'All' || (s.st === '2xx' && r.status < 300) || (s.st === '4xx' && r.status >= 400 && r.status < 500) || (s.st === '5xx' && r.status >= 500));
+    const list = all.filter(pass);
+    const rows = [];
+    let lastDay = null;
+    list.forEach((r) => {
+      if (r.day !== lastDay) { rows.push({ isHeader: true, isRow: false, day: r.day }); lastDay = r.day; }
+      rows.push(Object.assign({}, r, {
+        isHeader: false, isRow: true,
+        pick: () => this.setState({ sel: r.i }),
+        mStyle: 'width: 56px; flex-shrink: 0; font-size: 11px; font-weight: 600; color: ' + mc[r.method] + ';',
+        sStyle: 'width: 40px; text-align: right; color: ' + scol(r.status) + ';',
+        style: 'width: 100%; height: 38px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-bottom: 1px solid #22272E; text-align: left; font-size: 12.5px; background: ' + (s.sel === r.i ? '#181C21' : 'transparent') + ';'
+      }));
+    });
+    const chip = (on) => 'height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; border: 1px solid ' + (on ? 'transparent' : '#22272E') + '; background: ' + (on ? 'rgba(142,166,255,.14)' : 'transparent') + '; color: ' + (on ? '#8EA6FF' : '#9AA2AD') + ';';
+    const methodChips = ['All', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((label) => ({ label, style: chip(s.m === label), pick: () => this.setState({ m: label }) }));
+    const statusChips = ['All', '2xx', '4xx', '5xx'].map((label) => ({ label: label === 'All' ? 'Any status' : label, style: chip(s.st === label), pick: () => this.setState({ st: label }) }));
+    const r = all[s.sel];
+    const sel = Object.assign({}, r, { mStyle: 'font-weight: 600; color: ' + mc[r.method] + ';', sStyle: 'color: ' + scol(r.status) + ';' });
+    return { rows, methodChips, statusChips, sel, empty: list.length === 0 };
+  }
+}
+</script>
+</body>
+</html>

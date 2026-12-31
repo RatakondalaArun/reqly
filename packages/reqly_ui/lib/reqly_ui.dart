@@ -1,0 +1,18 @@
+/// Reqly design system: tokens, theme and widgets. Flutter only; no app
+/// state, no Riverpod, no reqly_core types.
+library;
+
+export 'src/theme/rq_theme.dart';
+export 'src/tokens/rq_colors.dart';
+export 'src/tokens/rq_tokens.dart';
+export 'src/widgets/rq_badges.dart';
+export 'src/widgets/rq_button.dart';
+export 'src/widgets/rq_code_view.dart';
+export 'src/widgets/rq_command_palette.dart';
+export 'src/widgets/rq_key_value_editor.dart';
+export 'src/widgets/rq_misc.dart';
+export 'src/widgets/rq_segmented.dart';
+export 'src/widgets/rq_split_pane.dart';
+export 'src/widgets/rq_tab_strip.dart';
+export 'src/widgets/rq_text_field.dart';
+export 'src/widgets/rq_toast.dart';

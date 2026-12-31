@@ -1,0 +1,45 @@
+import 'dart:ui';
+
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'app.dart';
+import 'data/db/database.dart';
+import 'data/repositories/repositories.dart';
+import 'state/providers.dart';
+import 'state/tabs_controller.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final db = AppDatabase(
+    driftDatabase(
+      name: 'reqly',
+      native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+    ),
+  );
+  final projectId = await WorkspaceRepository(db).ensureDefaultProject();
+  final theme = ThemeModeController.parse(await SettingsRepository(db).get(ThemeModeController.settingKey));
+  final restored = await TabsRepository(db).load();
+
+  final container = ProviderContainer(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      projectIdProvider.overrideWithValue(projectId),
+      themeModeProvider.overrideWith(() => ThemeModeController(theme)),
+      tabsProvider.overrideWith(() => TabsController(restored)),
+    ],
+  );
+
+  // Save open tabs when the window closes.
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await container.read(tabsProvider.notifier).flush();
+      return AppExitResponse.exit;
+    },
+  );
+
+  runApp(UncontrolledProviderScope(container: container, child: const ReqlyApp()));
+}

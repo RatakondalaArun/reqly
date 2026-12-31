@@ -1,0 +1,796 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:reqly_core/reqly_core.dart';
+import 'package:reqly_ui/reqly_ui.dart';
+
+import '../../state/providers.dart';
+import '../../state/tabs_controller.dart';
+import 'request_actions.dart';
+
+List<RqKvRow> toRows(List<KeyValue> list) => [
+  for (final kv in list) RqKvRow(id: kv.id, key: kv.key, value: kv.value, enabled: kv.enabled),
+];
+
+List<KeyValue> fromRows(List<RqKvRow> rows) => [
+  for (final r in rows) KeyValue(id: r.id, key: r.key, value: r.value, enabled: r.enabled),
+];
+
+enum RequestSection { params, headers, body, auth, settings }
+
+/// Lets shortcuts focus the URL field of the active tab.
+final urlFocusNode = FocusNode(debugLabel: 'url');
+
+/// URL bar plus the Params / Headers / Body / Auth / Settings tabs.
+class RequestEditor extends ConsumerStatefulWidget {
+  const RequestEditor({super.key, required this.tabId});
+
+  final String tabId;
+
+  @override
+  ConsumerState<RequestEditor> createState() => _RequestEditorState();
+}
+
+class _RequestEditorState extends ConsumerState<RequestEditor> {
+  RequestSection _section = RequestSection.params;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final tab = ref.watch(tabsProvider.select((s) => s.tabs.where((t) => t.id == widget.tabId).firstOrNull));
+    if (tab == null) return const SizedBox.shrink();
+    final spec = tab.spec;
+    final tabs = ref.read(tabsProvider.notifier);
+    void update(RequestSpec Function(RequestSpec) f) => tabs.updateSpec(tab.id, f);
+    final chain = ref.watch(variableChainProvider);
+    bool isKnown(String name) => chain.lookup(name) != null || spec.variables.any((v) => v.enabled && v.key == name);
+
+    final paramCount = spec.params.where((p) => p.enabled && !p.isBlank).length;
+    final headerCount = spec.headers.where((h) => h.enabled && h.key.isNotEmpty).length;
+
+    return Container(
+      color: c.panel,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _UrlBar(tab: tab, isKnown: isKnown),
+          if (spec.settings.verifyTls == false)
+            RqBanner(
+              icon: Icons.lock_open,
+              message:
+                  'TLS certificate checks are off for this request. Anyone on the network path could read or change it.',
+              action: RqButton(
+                label: 'Turn on',
+                size: RqButtonSize.compact,
+                variant: RqButtonVariant.ghost,
+                onPressed: () => update((s) => s.copyWith(settings: s.settings.copyWith(verifyTls: true))),
+              ),
+            ),
+          RqUnderlineTabs<RequestSection>(
+            tabs: [
+              RqSegment(RequestSection.params, 'Params', badge: paramCount > 0 ? '$paramCount' : null),
+              RqSegment(RequestSection.headers, 'Headers', badge: headerCount > 0 ? '$headerCount' : null),
+              RqSegment(RequestSection.body, 'Body', badge: spec.body is NoBody ? null : spec.body.type),
+              RqSegment(
+                RequestSection.auth,
+                'Auth',
+                badge: spec.auth is InheritAuth || spec.auth is NoAuth ? null : spec.auth.type,
+              ),
+              const RqSegment(RequestSection.settings, 'Settings'),
+            ],
+            value: _section,
+            onChanged: (s) => setState(() => _section = s),
+          ),
+          Expanded(
+            child: switch (_section) {
+              RequestSection.params => _scroll(
+                RqKeyValueEditor(
+                  rows: toRows(spec.params),
+                  newId: newId,
+                  isKnownVariable: isKnown,
+                  onChanged: (rows) => update((s) {
+                    final params = fromRows(rows);
+                    return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
+                  }),
+                ),
+              ),
+              RequestSection.headers => _scroll(
+                RqKeyValueEditor(
+                  rows: toRows(spec.headers),
+                  newId: newId,
+                  keyHint: 'Header',
+                  isKnownVariable: isKnown,
+                  onChanged: (rows) => update((s) => s.copyWith(headers: fromRows(rows))),
+                ),
+              ),
+              RequestSection.body => _BodyEditor(
+                spec: spec,
+                isKnown: isKnown,
+                onChanged: (b) => update((s) => s.copyWith(body: b)),
+              ),
+              RequestSection.auth => _scroll(
+                _AuthEditor(
+                  auth: spec.auth,
+                  quick: tab.isQuick && spec.collectionId == null,
+                  onChanged: (a) => update((s) => s.copyWith(auth: a)),
+                ),
+              ),
+              RequestSection.settings => _scroll(
+                _SettingsEditor(
+                  settings: spec.settings,
+                  defaults: ref.watch(defaultSettingsProvider),
+                  onChanged: (v) => update((s) => s.copyWith(settings: v)),
+                ),
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scroll(Widget child) => SingleChildScrollView(padding: const EdgeInsets.all(RqSpace.l), child: child);
+}
+
+class _UrlBar extends ConsumerStatefulWidget {
+  const _UrlBar({required this.tab, required this.isKnown});
+
+  final RequestTab tab;
+  final bool Function(String) isKnown;
+
+  @override
+  ConsumerState<_UrlBar> createState() => _UrlBarState();
+}
+
+class _UrlBarState extends ConsumerState<_UrlBar> {
+  late final RqVariableController _url = RqVariableController(text: widget.tab.spec.url, isKnown: widget.isKnown);
+  String _last = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _last = _url.text;
+  }
+
+  @override
+  void didUpdateWidget(_UrlBar old) {
+    super.didUpdateWidget(old);
+    _url.isKnown = widget.isKnown;
+    final url = widget.tab.spec.url;
+    if (url != _url.text) {
+      final atEnd = _url.selection.baseOffset >= _url.text.length;
+      _url.value = TextEditingValue(
+        text: url,
+        selection: TextSelection.collapsed(offset: atEnd ? url.length : _url.selection.baseOffset.clamp(0, url.length)),
+      );
+      _last = url;
+    }
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  /// The text inserted by the last edit, or '' when text was only removed.
+  static String _inserted(String before, String after) {
+    var start = 0;
+    while (start < before.length && start < after.length && before[start] == after[start]) {
+      start++;
+    }
+    var endB = before.length;
+    var endA = after.length;
+    while (endB > start && endA > start && before[endB - 1] == after[endA - 1]) {
+      endB--;
+      endA--;
+    }
+    return after.substring(start, endA);
+  }
+
+  Future<void> _onChanged(String value) async {
+    final inserted = _inserted(_last, value);
+    _last = value;
+    final tabs = ref.read(tabsProvider.notifier);
+    // A paste that starts with "curl" fills the whole request. Read the
+    // clipboard itself: the single-line field has already dropped newlines.
+    if (inserted.length > 5 && inserted.trimLeft().startsWith('curl')) {
+      final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      final command = CurlImporter.looksLikeCurl(clip) ? clip : inserted;
+      if (CurlImporter.looksLikeCurl(command) && mounted) {
+        if (RequestActions.applyCurl(context, ref, widget.tab.id, command)) return;
+      }
+    }
+    tabs.updateSpec(widget.tab.id, (s) => s.copyWith(url: value, params: UrlQuery.paramsForUrl(value, s.params)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final tab = widget.tab;
+    final spec = tab.spec;
+    final tabs = ref.read(tabsProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.all(RqSpace.l),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: RqSize.controlLarge,
+              decoration: BoxDecoration(
+                color: c.raised,
+                borderRadius: RqRadius.mAll,
+                border: Border.all(color: c.line),
+              ),
+              child: Row(
+                children: [
+                  PopupMenuButton<HttpMethod>(
+                    tooltip: 'Method',
+                    initialValue: spec.method,
+                    onSelected: (m) => tabs.updateSpec(tab.id, (s) => s.copyWith(method: m)),
+                    itemBuilder: (_) => [
+                      for (final m in HttpMethod.values)
+                        PopupMenuItem(value: m, height: 32, child: RqMethodBadge(m.label, width: 70, fontSize: 12)),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: RqSpace.m),
+                      decoration: BoxDecoration(
+                        border: Border(right: BorderSide(color: c.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          RqMethodBadge(spec.method.label, width: 56, fontSize: 12),
+                          Icon(Icons.expand_more, size: 14, color: c.faint),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: CallbackShortcuts(
+                      bindings: {const SingleActivator(LogicalKeyboardKey.enter): () => tabs.send(tab.id)},
+                      child: RqTextField(
+                        controller: _url,
+                        focusNode: urlFocusNode,
+                        mono: true,
+                        borderless: true,
+                        height: RqSize.controlLarge - 2,
+                        hint: 'Enter a URL or paste a cURL command',
+                        semanticLabel: 'Request URL',
+                        onChanged: _onChanged,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: RqSpace.m),
+          if (tab.isRunning)
+            RqButton(
+              label: 'Cancel',
+              size: RqButtonSize.large,
+              icon: Icons.stop_circle_outlined,
+              onPressed: () => tabs.cancel(tab.id),
+            )
+          else
+            RqButton(
+              label: 'Send',
+              variant: RqButtonVariant.primary,
+              size: RqButtonSize.large,
+              shortcut: '⌘↵',
+              onPressed: () => tabs.send(tab.id),
+            ),
+          const SizedBox(width: RqSpace.s),
+          RqButton(
+            label: 'Save',
+            size: RqButtonSize.large,
+            icon: tab.dirty ? Icons.circle : Icons.bookmark_border,
+            tooltip: tab.isQuick ? 'Save to workspace (⌘S)' : 'Save changes (⌘S)',
+            onPressed: tab.isQuick || tab.dirty ? () => RequestActions.save(context, ref, tab.id) : null,
+          ),
+          if (spec.url.isEmpty) ...[
+            const SizedBox(width: RqSpace.s),
+            Tooltip(
+              message: 'Fill this tab with an example cURL command',
+              child: TextButton(
+                onPressed: () => RequestActions.applyCurl(context, ref, tab.id, _sampleCurl),
+                child: Text('Try a sample', style: t.caption.copyWith(color: c.accent)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const _sampleCurl = r'''curl -X POST 'https://httpbin.org/anything?source=reqly' \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer demo-token' \
+  -d '{"name":"Ada Lovelace","role":"admin"}' ''';
+}
+
+enum _BodyKind { none, json, text, xml, form, multipart }
+
+class _BodyEditor extends StatefulWidget {
+  const _BodyEditor({required this.spec, required this.isKnown, required this.onChanged});
+
+  final RequestSpec spec;
+  final bool Function(String) isKnown;
+  final ValueChanged<RequestBody> onChanged;
+
+  @override
+  State<_BodyEditor> createState() => _BodyEditorState();
+}
+
+class _BodyEditorState extends State<_BodyEditor> {
+  late final _text = RqVariableController(text: _textOf(widget.spec.body), isKnown: widget.isKnown);
+  String? _jsonError;
+
+  static String _textOf(RequestBody b) => switch (b) {
+    JsonBody(:final text) || TextBody(:final text) || XmlBody(:final text) => text,
+    _ => '',
+  };
+
+  static _BodyKind _kind(RequestBody b) => switch (b) {
+    NoBody() => _BodyKind.none,
+    JsonBody() => _BodyKind.json,
+    TextBody() => _BodyKind.text,
+    XmlBody() => _BodyKind.xml,
+    FormUrlEncodedBody() => _BodyKind.form,
+    MultipartBody() => _BodyKind.multipart,
+  };
+
+  @override
+  void didUpdateWidget(_BodyEditor old) {
+    super.didUpdateWidget(old);
+    _text.isKnown = widget.isKnown;
+    final text = _textOf(widget.spec.body);
+    if (text != _text.text && _kind(widget.spec.body) != _BodyKind.form) _text.text = text;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _switch(_BodyKind kind) {
+    final text = _text.text;
+    final body = widget.spec.body;
+    widget.onChanged(switch (kind) {
+      _BodyKind.none => const NoBody(),
+      _BodyKind.json => JsonBody(text),
+      _BodyKind.text => TextBody(text),
+      _BodyKind.xml => XmlBody(text),
+      _BodyKind.form => FormUrlEncodedBody(body is FormUrlEncodedBody ? body.fields : const []),
+      _BodyKind.multipart => MultipartBody(body is MultipartBody ? body.parts : const []),
+    });
+  }
+
+  void _format() {
+    try {
+      final pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(_text.text));
+      setState(() => _jsonError = null);
+      widget.onChanged(JsonBody(pretty));
+    } on FormatException catch (e) {
+      setState(() => _jsonError = 'Not valid JSON: ${e.message}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final body = widget.spec.body;
+    final kind = _kind(body);
+    return Padding(
+      padding: const EdgeInsets.all(RqSpace.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              RqSegmented<_BodyKind>(
+                semanticLabel: 'Body type',
+                segments: const [
+                  RqSegment(_BodyKind.none, 'None'),
+                  RqSegment(_BodyKind.json, 'JSON'),
+                  RqSegment(_BodyKind.text, 'Text'),
+                  RqSegment(_BodyKind.xml, 'XML'),
+                  RqSegment(_BodyKind.form, 'Form'),
+                  RqSegment(_BodyKind.multipart, 'Multipart'),
+                ],
+                value: kind,
+                onChanged: _switch,
+              ),
+              const Spacer(),
+              if (kind == _BodyKind.json)
+                RqButton(
+                  label: 'Format',
+                  icon: Icons.auto_fix_high,
+                  size: RqButtonSize.compact,
+                  variant: RqButtonVariant.ghost,
+                  onPressed: _format,
+                ),
+            ],
+          ),
+          const SizedBox(height: RqSpace.m),
+          if (_jsonError != null && kind == _BodyKind.json)
+            Padding(
+              padding: const EdgeInsets.only(bottom: RqSpace.s),
+              child: Text(_jsonError!, style: t.caption.copyWith(color: c.danger)),
+            ),
+          Expanded(
+            child: switch (kind) {
+              _BodyKind.none => RqEmptyState(
+                title: 'This request has no body',
+                message: widget.spec.method.allowsBody
+                    ? 'Pick a body type above.'
+                    : '${widget.spec.method.label} requests usually have no body.',
+              ),
+              _BodyKind.json || _BodyKind.text || _BodyKind.xml => RqTextField(
+                controller: _text,
+                mono: true,
+                maxLines: null,
+                hint: kind == _BodyKind.json ? '{ "key": "value" }' : null,
+                semanticLabel: 'Request body',
+                onChanged: (v) {
+                  if (_jsonError != null) setState(() => _jsonError = null);
+                  widget.onChanged(switch (kind) {
+                    _BodyKind.json => JsonBody(v),
+                    _BodyKind.xml => XmlBody(v),
+                    _ => TextBody(v, contentType: body is TextBody ? body.contentType : null),
+                  });
+                },
+              ),
+              _BodyKind.form => SingleChildScrollView(
+                child: RqKeyValueEditor(
+                  rows: toRows((body as FormUrlEncodedBody).fields),
+                  newId: newId,
+                  keyHint: 'Field',
+                  isKnownVariable: widget.isKnown,
+                  onChanged: (rows) => widget.onChanged(FormUrlEncodedBody(fromRows(rows))),
+                ),
+              ),
+              _BodyKind.multipart => _MultipartEditor(
+                body: body as MultipartBody,
+                isKnown: widget.isKnown,
+                onChanged: widget.onChanged,
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Multipart fields. A value that starts with `@` is a file path, as in curl.
+class _MultipartEditor extends StatelessWidget {
+  const _MultipartEditor({required this.body, required this.isKnown, required this.onChanged});
+
+  final MultipartBody body;
+  final bool Function(String) isKnown;
+  final ValueChanged<RequestBody> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = RqText.of(context);
+    final rows = [
+      for (final p in body.parts)
+        RqKvRow(
+          id: p.id,
+          key: p.key,
+          value: p.kind == MultipartKind.file ? '@${p.filePaths.join(',')}' : p.value,
+          enabled: p.enabled,
+        ),
+    ];
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RqKeyValueEditor(
+            rows: rows,
+            newId: newId,
+            keyHint: 'Field',
+            valueHint: 'Value or @/path/to/file',
+            isKnownVariable: isKnown,
+            onChanged: (rows) {
+              final old = {for (final p in body.parts) p.id: p};
+              onChanged(
+                MultipartBody([
+                  for (final r in rows)
+                    r.value.startsWith('@')
+                        ? MultipartPart(
+                            id: r.id,
+                            key: r.key,
+                            kind: MultipartKind.file,
+                            filePaths: r.value
+                                .substring(1)
+                                .split(',')
+                                .map((s) => s.trim())
+                                .where((s) => s.isNotEmpty)
+                                .toList(),
+                            contentType: old[r.id]?.contentType,
+                            enabled: r.enabled,
+                          )
+                        : MultipartPart(id: r.id, key: r.key, value: r.value, enabled: r.enabled),
+                ]),
+              );
+            },
+          ),
+          const SizedBox(height: RqSpace.m),
+          Text('Start a value with @ to send a file, for example @/Users/me/avatar.png.', style: t.caption),
+        ],
+      ),
+    );
+  }
+}
+
+enum _AuthKind { inherit, none, basic, bearer, apiKey }
+
+class _AuthEditor extends StatelessWidget {
+  const _AuthEditor({required this.auth, required this.quick, required this.onChanged});
+
+  final AuthConfig auth;
+  final bool quick;
+  final ValueChanged<AuthConfig> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = RqText.of(context);
+    final kind = switch (auth) {
+      InheritAuth() => _AuthKind.inherit,
+      NoAuth() => _AuthKind.none,
+      BasicAuth() => _AuthKind.basic,
+      BearerAuth() => _AuthKind.bearer,
+      ApiKeyAuth() => _AuthKind.apiKey,
+    };
+    Widget field(String label, String value, ValueChanged<String> onChanged, {bool secret = false, String? hint}) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: RqSpace.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RqSectionLabel(label),
+              const SizedBox(height: RqSpace.s),
+              _AuthField(value: value, onChanged: onChanged, secret: secret, hint: hint),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RqSegmented<_AuthKind>(
+          semanticLabel: 'Auth type',
+          segments: const [
+            RqSegment(_AuthKind.inherit, 'Inherit'),
+            RqSegment(_AuthKind.none, 'None'),
+            RqSegment(_AuthKind.basic, 'Basic'),
+            RqSegment(_AuthKind.bearer, 'Bearer'),
+            RqSegment(_AuthKind.apiKey, 'API key'),
+          ],
+          value: kind,
+          onChanged: (k) => onChanged(switch (k) {
+            _AuthKind.inherit => const InheritAuth(),
+            _AuthKind.none => const NoAuth(),
+            _AuthKind.basic => const BasicAuth(username: '', password: ''),
+            _AuthKind.bearer => const BearerAuth(token: ''),
+            _AuthKind.apiKey => const ApiKeyAuth(name: 'X-API-Key', value: ''),
+          }),
+        ),
+        const SizedBox(height: RqSpace.xl),
+        ...switch (auth) {
+          InheritAuth() => [
+            Text(
+              quick
+                  ? 'Quick requests have no folder to inherit from, so no auth is sent.'
+                  : 'Uses the auth of the nearest folder that sets one.',
+              style: t.caption,
+            ),
+          ],
+          NoAuth() => [Text('No auth is sent.', style: t.caption)],
+          BasicAuth(:final username, :final password) => [
+            field('Username', username, (v) => onChanged(BasicAuth(username: v, password: password))),
+            field('Password', password, (v) => onChanged(BasicAuth(username: username, password: v)), secret: true),
+          ],
+          BearerAuth(:final token, :final prefix) => [
+            field(
+              'Token',
+              token,
+              (v) => onChanged(BearerAuth(token: v, prefix: prefix)),
+              secret: true,
+              hint: '{{token}}',
+            ),
+            field('Prefix', prefix, (v) => onChanged(BearerAuth(token: token, prefix: v))),
+          ],
+          ApiKeyAuth(:final name, :final value, :final placement) => [
+            field('Name', name, (v) => onChanged(ApiKeyAuth(name: v, value: value, placement: placement))),
+            field(
+              'Value',
+              value,
+              (v) => onChanged(ApiKeyAuth(name: name, value: v, placement: placement)),
+              secret: true,
+            ),
+            RqSegmented<ApiKeyPlacement>(
+              semanticLabel: 'Send API key in',
+              segments: const [RqSegment(ApiKeyPlacement.header, 'Header'), RqSegment(ApiKeyPlacement.query, 'Query')],
+              value: placement,
+              onChanged: (p) => onChanged(ApiKeyAuth(name: name, value: value, placement: p)),
+            ),
+          ],
+        },
+      ],
+    );
+  }
+}
+
+class _AuthField extends StatefulWidget {
+  const _AuthField({required this.value, required this.onChanged, this.secret = false, this.hint});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool secret;
+  final String? hint;
+
+  @override
+  State<_AuthField> createState() => _AuthFieldState();
+}
+
+class _AuthFieldState extends State<_AuthField> {
+  late final _c = RqVariableController(text: widget.value);
+  late bool _hidden = widget.secret;
+
+  @override
+  void didUpdateWidget(_AuthField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _c.text) _c.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 420,
+    child: RqTextField(
+      controller: _c,
+      mono: true,
+      obscure: _hidden,
+      hint: widget.hint,
+      onChanged: widget.onChanged,
+      suffix: widget.secret
+          ? RqIconButton(
+              icon: _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              tooltip: _hidden ? 'Show' : 'Hide',
+              size: 26,
+              onPressed: () => setState(() => _hidden = !_hidden),
+            )
+          : null,
+    ),
+  );
+}
+
+class _SettingsEditor extends StatelessWidget {
+  const _SettingsEditor({required this.settings, required this.defaults, required this.onChanged});
+
+  final RequestSettings settings;
+  final EffectiveSettings defaults;
+  final ValueChanged<RequestSettings> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    Widget toggle(String title, String detail, bool value, ValueChanged<bool> onChanged, {Color? warn}) => Padding(
+      padding: const EdgeInsets.only(bottom: RqSpace.l),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: t.bodyStrong),
+                Text(detail, style: t.caption.copyWith(color: warn ?? c.muted)),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+    final verify = settings.verifyTls ?? defaults.verifyTls;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Timeout', style: t.bodyStrong),
+                    Text(
+                      'Whole request, in milliseconds. Default ${defaults.timeout.inMilliseconds}.',
+                      style: t.caption,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 120,
+                child: _NumberField(
+                  value: settings.timeoutMs,
+                  hint: '${defaults.timeout.inMilliseconds}',
+                  onChanged: (v) => onChanged(
+                    RequestSettings(
+                      timeoutMs: v,
+                      followRedirects: settings.followRedirects,
+                      maxRedirects: settings.maxRedirects,
+                      verifyTls: settings.verifyTls,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: RqSpace.l),
+          toggle(
+            'Follow redirects',
+            'Up to ${settings.maxRedirects ?? defaults.maxRedirects} hops. Credentials are not sent to other hosts.',
+            settings.followRedirects ?? defaults.followRedirects,
+            (v) => onChanged(settings.copyWith(followRedirects: v)),
+          ),
+          toggle(
+            'Verify TLS certificates',
+            verify
+                ? 'On. Self-signed or expired certificates are rejected.'
+                : 'Off. Use only for local servers you control.',
+            verify,
+            (v) => onChanged(settings.copyWith(verifyTls: v)),
+            warn: verify ? null : c.warning,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NumberField extends StatefulWidget {
+  const _NumberField({required this.value, required this.hint, required this.onChanged});
+
+  final int? value;
+  final String hint;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  State<_NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<_NumberField> {
+  late final _c = TextEditingController(text: widget.value?.toString() ?? '');
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _c,
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    style: RqText.of(context).code,
+    decoration: InputDecoration(hintText: widget.hint),
+    onChanged: (v) => widget.onChanged(v.isEmpty ? null : int.tryParse(v)),
+  );
+}

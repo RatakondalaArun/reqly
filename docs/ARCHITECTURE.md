@@ -1,0 +1,125 @@
+# Architecture
+
+Reqly is a Dart pub workspace with one app and three packages. Dependencies point one way:
+
+```
+apps/reqly_app  ──▶  packages/reqly_core   (pure Dart: models, variables, HTTP, import/export)
+                └─▶  packages/reqly_ui     (Flutter only: tokens, theme, widgets)
+packages/reqly_ui/example                  (gallery app for reqly_ui)
+```
+
+`reqly_core` and `reqly_ui` never import each other or the app.
+
+## reqly_core
+
+| Area | Files | Notes |
+| --- | --- | --- |
+| Models | `src/model/` | `RequestSpec` describes every request (quick, saved, imported). Body and auth are sealed classes. `Variable.toJson` leaves out secret values unless asked. |
+| Variables | `src/variables/variable_resolver.dart` | `VariableScopeChain` resolves `{{name}}` with precedence Local > Environment > Collection > Global. Values are not resolved again, and unknown names stay as written and are reported. Dynamic values: `$uuid`, `$timestamp`, `$isoTimestamp`, `$randomInt`. |
+| Request building | `src/http/request_builder.dart` | Pure. Turns a spec into a `ResolvedRequest`: substitutes variables, encodes query and body, applies auth (an explicit header wins, with a warning), and adds a default `Content-Type`. |
+| URL/params sync | `src/http/url_query.dart` | Works on raw text, so `{{vars}}` and `%XX` escapes survive. |
+| Execution | `src/http/io_request_executor.dart` | `dart:io` `HttpClient`. |
+
+`IoRequestExecutor` works as follows:
+
+- It follows redirects itself and records each hop. A 303, or a 301/302 after a POST, switches the method to GET. `Authorization` and `Cookie` are dropped when a redirect goes to another origin.
+- It decodes gzip and deflate itself, so it reports both wire size and decoded size.
+- Response bodies stay in memory up to 20 MB, then spill to a temp file. Above 500 MB the request stops with `tooLarge`.
+- A timeout and a cancel token apply to the whole exchange.
+- Failures come back as typed `ExecutionError`s, not exceptions.
+- Only HTTP/1.1 is supported, and there is no DNS or TLS phase timing.
+
+cURL import and export live in `src/import_export/curl/`:
+
+- The tokenizer handles bash/zsh quoting, `$'..'`, and `\` or `^` continuations.
+- The importer maps flags to the spec and reports what it skipped as `CompatIssue`s.
+- The exporter writes POSIX-quoted, multi-line commands.
+
+Tests in `test/` run the real executor against an in-process `HttpServer`, so they need no network.
+
+## reqly_ui
+
+- **Tokens:** `RqColors` (dark and light, as a `ThemeExtension`), `RqText`, `RqSpace`, `RqRadius`, `RqSize`. The values are listed in `design/README.md`.
+- **Theme:** `RqTheme.build(brightness)` returns the Material 3 `ThemeData` with both extensions attached.
+- **Widgets:**
+  - Controls and labels: `RqButton`, `RqIconButton`, `RqSegmented`, `RqUnderlineTabs`, `RqTextField`, `RqVariableController` (colours `{{vars}}`, with unknown names in red).
+  - Editors and layout: `RqKeyValueEditor`, `RqTabStrip`, `RqSplitPane` (resize with drag or the keyboard).
+  - Overlays: `RqCommandPalette`, `RqToaster`, `RqDialog`.
+  - Data display: `RqCodeView` (virtualized, highlighted), `RqTreeRow`, `RqMethodBadge`, `RqStatusBadge`, `RqBanner`, `RqEmptyState`.
+- **Fonts:** Inter and JetBrains Mono are bundled at weights 400, 500 and 600, under the SIL OFL (licences in `fonts/`).
+
+`RqToaster` sits above the Navigator, so it brings its own `Overlay` for its tooltips.
+
+## reqly_app
+
+```
+lib/
+  main.dart            opens the DB, loads theme and tabs before the first frame, sets up providers
+  app.dart             MaterialApp.router; routes are screens (/ and /settings); tabs are state
+  data/db/             Drift schema v1 (8 tables), generated database.g.dart
+  data/repositories/   Settings, Workspace (projects, folders, saved requests), History, Tabs
+  state/               Riverpod providers; TabsController (tabs, edits, send, history)
+  features/
+    shell/             workspace page: title bar, shortcuts, sidebar, tab strip, split, status bar
+    request/           URL bar (cURL paste), params/headers/body/auth/settings editors, save dialog
+    response/          status, timing, size, body (pretty/raw, wrap), headers, cookies, timeline
+    sidebar/           collections tree (folders, rename, delete) and history list
+    palette/           command palette commands; cURL paste creates a request
+    settings/          theme and request defaults
+```
+
+### Send pipeline
+
+`TabsController.send(tabId)` does the following, in order:
+
+1. Finds the inherited folder auth.
+2. Runs `RequestBuilder.resolve`. If the URL is invalid, the tab shows the error and nothing is sent.
+3. Marks the tab as running, with a cancel token.
+4. Calls `RequestExecutor.execute`.
+5. Stores the outcome on the tab.
+6. Writes a history row, unless the user cancelled.
+
+Widgets never do I/O.
+
+### Storage
+
+SQLite via Drift. Foreign keys are on, and folders cascade on delete.
+
+- **Saved requests:** each request's full config is a JSON column (`spec_json`). The other columns are copies used for listing.
+- **History:** stores the spec as written, with `{{vars}}` and without request-local secret values. It keeps the newest 1,000 entries.
+- **Open tabs:** saved 400 ms after each change and again on quit, then restored at launch.
+- **Theme:** stored as `app_settings.theme_mode` (`light`, `dark` or `auto`). The default is auto, which follows the OS.
+
+### Quick Request flow
+
+- ⌘N / Ctrl+N (also ⌘T) opens a quick tab and focuses the URL field.
+- Pasting text that starts with `curl` into the URL field fills the whole tab. The app re-reads the clipboard, because a single-line field drops newlines. A toast offers **Undo** and **Save**.
+- ⌘K / Ctrl+K opens the command palette:
+  - Pasting a cURL command into it closes the palette and opens a new filled tab.
+  - Typing a command shows a "Create request from this cURL command" row.
+- ⌘S saves the tab. For a quick tab it opens the save dialog (name, plus a folder or a new folder). The request then appears in the sidebar tree. For a saved tab it updates the request in place.
+
+### Security
+
+These rules are already in place:
+
+- Nothing imported is executed. A cURL paste only fills fields; it never sends.
+- TLS verification is on by default. Turning it off, per request, shows a warning banner on that request.
+- Redirects to another origin drop credentials.
+- History never stores environment secrets, because they are not in the spec.
+- There is no logging of request or response content.
+
+## Commands
+
+From the repo root (Flutter is pinned by `.fvmrc`):
+
+```sh
+.fvm/flutter_sdk/bin/flutter pub get
+.fvm/flutter_sdk/bin/dart format .                     # 120-column width, from analysis_options.yaml
+.fvm/flutter_sdk/bin/flutter analyze
+(cd packages/reqly_core && ../../.fvm/flutter_sdk/bin/dart test)
+(cd packages/reqly_ui && ../../.fvm/flutter_sdk/bin/flutter test)
+(cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter test)
+(cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/dart run build_runner build)   # after schema changes
+(cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter run -d macos)
+```

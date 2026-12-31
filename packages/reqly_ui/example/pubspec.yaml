@@ -1,0 +1,17 @@
+name: reqly_ui_gallery
+description: Gallery of reqly_ui widgets in light and dark.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  reqly_ui:
+    path: ..
+
+flutter:
+  uses-material-design: true

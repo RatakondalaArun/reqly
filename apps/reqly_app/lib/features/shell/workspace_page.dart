@@ -1,0 +1,319 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:reqly_ui/reqly_ui.dart';
+
+import '../../state/providers.dart';
+import '../../state/tabs_controller.dart';
+import '../palette/palette.dart';
+import '../request/request_actions.dart';
+import '../request/request_editor.dart';
+import '../response/response_view.dart';
+import '../sidebar/sidebar.dart';
+
+class _NewTabIntent extends Intent {
+  const _NewTabIntent();
+}
+
+class _PaletteIntent extends Intent {
+  const _PaletteIntent();
+}
+
+class _SaveIntent extends Intent {
+  const _SaveIntent();
+}
+
+class _SendIntent extends Intent {
+  const _SendIntent();
+}
+
+class _CloseTabIntent extends Intent {
+  const _CloseTabIntent();
+}
+
+class _FocusUrlIntent extends Intent {
+  const _FocusUrlIntent();
+}
+
+class _SettingsIntent extends Intent {
+  const _SettingsIntent();
+}
+
+class _CancelIntent extends Intent {
+  const _CancelIntent();
+}
+
+class _NextTabIntent extends Intent {
+  const _NextTabIntent(this.delta);
+
+  final int delta;
+}
+
+/// Both ⌘ (macOS) and Ctrl (Windows, Linux) work everywhere.
+Map<ShortcutActivator, Intent> _shortcuts() {
+  final map = <ShortcutActivator, Intent>{};
+  void both(LogicalKeyboardKey key, Intent intent, {bool shift = false}) {
+    map[SingleActivator(key, meta: true, shift: shift)] = intent;
+    map[SingleActivator(key, control: true, shift: shift)] = intent;
+  }
+
+  both(LogicalKeyboardKey.keyN, const _NewTabIntent());
+  both(LogicalKeyboardKey.keyT, const _NewTabIntent());
+  both(LogicalKeyboardKey.keyK, const _PaletteIntent());
+  both(LogicalKeyboardKey.keyP, const _PaletteIntent(), shift: true);
+  both(LogicalKeyboardKey.keyS, const _SaveIntent());
+  both(LogicalKeyboardKey.enter, const _SendIntent());
+  both(LogicalKeyboardKey.keyW, const _CloseTabIntent());
+  both(LogicalKeyboardKey.keyL, const _FocusUrlIntent());
+  both(LogicalKeyboardKey.comma, const _SettingsIntent());
+  both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
+  both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
+  map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
+  map[const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true)] = const _NextTabIntent(-1);
+  map[const SingleActivator(LogicalKeyboardKey.escape)] = const _CancelIntent();
+  return map;
+}
+
+/// The main window: title bar, sidebar, tabs, request and response.
+class WorkspacePage extends ConsumerWidget {
+  const WorkspacePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = RqColors.of(context);
+    final state = ref.watch(tabsProvider);
+    final active = state.active;
+    final tabs = ref.read(tabsProvider.notifier);
+
+    void newTab() {
+      tabs.newTab();
+      WidgetsBinding.instance.addPostFrameCallback((_) => urlFocusNode.requestFocus());
+    }
+
+    return Shortcuts(
+      shortcuts: _shortcuts(),
+      child: Actions(
+        actions: {
+          _NewTabIntent: CallbackAction<_NewTabIntent>(onInvoke: (_) => newTab()),
+          _PaletteIntent: CallbackAction<_PaletteIntent>(onInvoke: (_) => openPalette(context, ref)),
+          _SaveIntent: CallbackAction<_SaveIntent>(
+            onInvoke: (_) => active == null ? null : RequestActions.save(context, ref, active.id),
+          ),
+          _SendIntent: CallbackAction<_SendIntent>(onInvoke: (_) => active == null ? null : tabs.send(active.id)),
+          _CloseTabIntent: CallbackAction<_CloseTabIntent>(
+            onInvoke: (_) => active == null ? null : tabs.close(active.id),
+          ),
+          _FocusUrlIntent: CallbackAction<_FocusUrlIntent>(onInvoke: (_) => urlFocusNode.requestFocus()),
+          _SettingsIntent: CallbackAction<_SettingsIntent>(onInvoke: (_) => context.go('/settings')),
+          _CancelIntent: CallbackAction<_CancelIntent>(
+            onInvoke: (_) => active != null && active.isRunning ? tabs.cancel(active.id) : null,
+          ),
+          _NextTabIntent: CallbackAction<_NextTabIntent>(
+            onInvoke: (i) {
+              if (state.tabs.isEmpty || active == null) return null;
+              final index = state.tabs.indexWhere((t) => t.id == active.id);
+              tabs.select(state.tabs[(index + i.delta) % state.tabs.length].id);
+              return null;
+            },
+          ),
+        },
+        child: FocusScope(
+          autofocus: true,
+          child: Scaffold(
+            body: Column(
+              children: [
+                const _TitleBar(),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Sidebar(),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            RqTabStrip(
+                              tabs: [
+                                for (final t in state.tabs)
+                                  RqTabItem(
+                                    id: t.id,
+                                    title: t.spec.displayName,
+                                    method: t.spec.method.label,
+                                    dirty: t.dirty,
+                                    italic: t.isQuick,
+                                  ),
+                              ],
+                              activeId: active?.id,
+                              onSelect: tabs.select,
+                              onClose: tabs.close,
+                              onNew: newTab,
+                              newTooltip: 'New request (⌘N)',
+                            ),
+                            Expanded(
+                              child: active == null
+                                  ? const SizedBox.shrink()
+                                  : LayoutBuilder(
+                                      builder: (context, box) {
+                                        final wide = box.maxWidth + RqSize.sidebar >= RqSize.stackBreakpoint;
+                                        return RqSplitPane(
+                                          key: ValueKey(wide),
+                                          axis: wide ? Axis.horizontal : Axis.vertical,
+                                          minFirst: wide ? 360 : 200,
+                                          minSecond: wide ? 320 : 160,
+                                          first: RequestEditor(key: ValueKey('req-${active.id}'), tabId: active.id),
+                                          second: ResponseView(key: ValueKey('res-${active.id}'), tabId: active.id),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _StatusBar(color: c),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TitleBar extends ConsumerWidget {
+  const _TitleBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final mode = ref.watch(themeModeProvider);
+    return Container(
+      height: RqSize.titleBar,
+      padding: const EdgeInsets.symmetric(horizontal: RqSpace.l),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.bolt, size: 16, color: c.accent),
+          const SizedBox(width: RqSpace.s),
+          Text('Reqly', style: t.bodyStrong),
+          const SizedBox(width: RqSpace.xl),
+          Expanded(
+            child: Align(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _PaletteLauncher(onTap: () => openPalette(context, ref)),
+              ),
+            ),
+          ),
+          const SizedBox(width: RqSpace.xl),
+          RqSegmented<ThemeMode>(
+            semanticLabel: 'Theme',
+            iconOnly: true,
+            segments: const [
+              RqSegment(ThemeMode.light, 'Light', icon: Icons.light_mode_outlined, tooltip: 'Light theme'),
+              RqSegment(ThemeMode.dark, 'Dark', icon: Icons.dark_mode_outlined, tooltip: 'Dark theme'),
+              RqSegment(
+                ThemeMode.system,
+                'Auto',
+                icon: Icons.brightness_auto_outlined,
+                tooltip: 'Auto: follow the system',
+              ),
+            ],
+            value: mode,
+            onChanged: ref.read(themeModeProvider.notifier).set,
+          ),
+          const SizedBox(width: RqSpace.s),
+          RqIconButton(
+            icon: Icons.settings_outlined,
+            tooltip: 'Settings (⌘,)',
+            onPressed: () => context.go('/settings'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaletteLauncher extends StatelessWidget {
+  const _PaletteLauncher({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    return Semantics(
+      button: true,
+      label: 'Open command palette',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: RqSize.controlCompact,
+            padding: const EdgeInsets.symmetric(horizontal: RqSpace.m),
+            decoration: BoxDecoration(
+              color: c.raised,
+              borderRadius: RqRadius.mAll,
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search, size: 14, color: c.faint),
+                const SizedBox(width: RqSpace.s),
+                Expanded(
+                  child: Text(
+                    'Search or paste cURL',
+                    style: t.caption.copyWith(color: c.faint),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const RqKbd('⌘K'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusBar extends ConsumerWidget {
+  const _StatusBar({required this.color});
+
+  final RqColors color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = RqText.of(context);
+    final c = color;
+    final count = ref.watch(tabsProvider.select((s) => s.tabs.length));
+    final style = t.caption.copyWith(fontSize: 11, color: c.faint);
+    return Container(
+      height: RqSize.statusBar,
+      padding: const EdgeInsets.symmetric(horizontal: RqSpace.l),
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 7, color: c.success),
+          const SizedBox(width: RqSpace.s),
+          Text('Local · no account', style: style),
+          const SizedBox(width: RqSpace.l),
+          Text('$count tab${count == 1 ? '' : 's'}', style: style),
+          const Spacer(),
+          Text('⌘N new  ·  ⌘K commands  ·  ⌘↵ send  ·  ⌘S save', style: style),
+        ],
+      ),
+    );
+  }
+}

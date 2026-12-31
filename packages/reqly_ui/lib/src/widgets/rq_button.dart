@@ -1,0 +1,190 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/rq_theme.dart';
+import '../tokens/rq_colors.dart';
+import '../tokens/rq_tokens.dart';
+
+enum RqButtonVariant { primary, secondary, ghost, danger }
+
+enum RqButtonSize { compact, normal, large }
+
+/// Text button with optional leading icon and trailing shortcut hint.
+class RqButton extends StatefulWidget {
+  const RqButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.icon,
+    this.variant = RqButtonVariant.secondary,
+    this.size = RqButtonSize.normal,
+    this.shortcut,
+    this.tooltip,
+    this.loading = false,
+    this.expand = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final RqButtonVariant variant;
+  final RqButtonSize size;
+
+  /// Shown dimmed after the label, for example `⌘↵`.
+  final String? shortcut;
+  final String? tooltip;
+  final bool loading;
+  final bool expand;
+
+  @override
+  State<RqButton> createState() => _RqButtonState();
+}
+
+class _RqButtonState extends State<RqButton> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final enabled = widget.onPressed != null && !widget.loading;
+    final (bg, fg, border) = switch (widget.variant) {
+      RqButtonVariant.primary => (c.accent, c.onAccent, c.accent),
+      RqButtonVariant.secondary => (c.raised, c.text, c.lineStrong),
+      RqButtonVariant.ghost => (Colors.transparent, c.muted, Colors.transparent),
+      RqButtonVariant.danger => (Colors.transparent, c.danger, c.danger.withValues(alpha: 0.5)),
+    };
+    final hoverBg = switch (widget.variant) {
+      RqButtonVariant.primary => Color.alphaBlend(c.onAccent.withValues(alpha: 0.08), bg),
+      RqButtonVariant.danger => c.danger.withValues(alpha: 0.1),
+      _ => Color.alphaBlend(c.text.withValues(alpha: 0.06), bg == Colors.transparent ? c.panel : bg),
+    };
+    final height = switch (widget.size) {
+      RqButtonSize.compact => RqSize.controlCompact,
+      RqButtonSize.normal => RqSize.control,
+      RqButtonSize.large => RqSize.controlLarge,
+    };
+    final pad = widget.size == RqButtonSize.compact ? RqSpace.m : RqSpace.l;
+    final style = t.bodyStrong.copyWith(color: fg);
+
+    Widget content = Row(
+      mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (widget.loading)
+          Padding(
+            padding: const EdgeInsets.only(right: RqSpace.s),
+            child: SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 1.6, color: fg)),
+          )
+        else if (widget.icon != null)
+          Padding(
+            padding: const EdgeInsets.only(right: RqSpace.s),
+            child: Icon(widget.icon, size: 15, color: fg),
+          ),
+        Text(widget.label, style: style),
+        if (widget.shortcut != null) ...[
+          const SizedBox(width: RqSpace.m),
+          Text(widget.shortcut!, style: t.caption.copyWith(color: fg.withValues(alpha: 0.65))),
+        ],
+      ],
+    );
+
+    content = AnimatedContainer(
+      duration: RqMotion.fast,
+      height: height,
+      padding: EdgeInsets.symmetric(horizontal: pad),
+      decoration: BoxDecoration(
+        color: enabled && _hover ? hoverBg : bg,
+        borderRadius: RqRadius.mAll,
+        border: Border.all(color: _focus ? c.accent : border),
+      ),
+      child: content,
+    );
+
+    content = Opacity(
+      opacity: enabled || widget.loading ? 1 : 0.45,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? widget.onPressed : null,
+          child: content,
+        ),
+      ),
+    );
+
+    content = Semantics(button: true, enabled: enabled, label: widget.label, child: content);
+    if (widget.tooltip != null) content = Tooltip(message: widget.tooltip, child: content);
+    return content;
+  }
+}
+
+/// Square icon-only button. Always give a [tooltip]; it is the accessible label.
+class RqIconButton extends StatefulWidget {
+  const RqIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+    this.size = RqSize.controlCompact,
+    this.selected = false,
+    this.color,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final double size;
+  final bool selected;
+  final Color? color;
+
+  @override
+  State<RqIconButton> createState() => _RqIconButtonState();
+}
+
+class _RqIconButtonState extends State<RqIconButton> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final enabled = widget.onPressed != null;
+    final fg = widget.color ?? (widget.selected ? c.text : c.muted);
+    return Tooltip(
+      message: widget.tooltip,
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
+        selected: widget.selected,
+        child: FocusableActionDetector(
+          enabled: enabled,
+          mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          onShowHoverHighlight: (v) => setState(() => _hover = v),
+          onShowFocusHighlight: (v) => setState(() => _focus = v),
+          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: AnimatedContainer(
+              duration: RqMotion.fast,
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                color: widget.selected
+                    ? c.text.withValues(alpha: 0.08)
+                    : (_hover && enabled ? c.text.withValues(alpha: 0.06) : Colors.transparent),
+                borderRadius: RqRadius.mAll,
+                border: Border.all(color: _focus ? c.accent : Colors.transparent),
+              ),
+              child: Icon(widget.icon, size: 16, color: enabled ? fg : c.faint),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

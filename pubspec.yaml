@@ -1,0 +1,11 @@
+name: reqly_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+workspace:
+  - packages/reqly_core
+  - packages/reqly_ui
+  - packages/reqly_ui/example
+  - apps/reqly_app

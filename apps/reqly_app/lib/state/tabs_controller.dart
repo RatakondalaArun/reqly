@@ -1,0 +1,252 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:reqly_core/reqly_core.dart';
+
+import '../data/repositories/repositories.dart';
+import 'providers.dart';
+
+/// What the response panel shows for a tab.
+sealed class RunState {
+  const RunState();
+}
+
+final class RunIdle extends RunState {
+  const RunIdle();
+}
+
+final class RunInFlight extends RunState {
+  const RunInFlight(this.cancel, this.startedAt);
+
+  final CancelToken cancel;
+  final DateTime startedAt;
+}
+
+final class RunDone extends RunState {
+  const RunDone(this.outcome, this.resolved);
+
+  final ExecutionOutcome outcome;
+
+  /// What was actually sent; null when the request could not be built.
+  final ResolvedRequest? resolved;
+}
+
+/// One open request.
+class RequestTab {
+  const RequestTab({
+    required this.id,
+    required this.spec,
+    this.savedRequestId,
+    this.savedSnapshot,
+    this.run = const RunIdle(),
+    this.warnings = const [],
+  });
+
+  final String id;
+  final RequestSpec spec;
+
+  /// Set when the tab edits a saved request.
+  final String? savedRequestId;
+
+  /// The spec as last saved, for the unsaved-changes dot.
+  final RequestSpec? savedSnapshot;
+  final RunState run;
+  final List<String> warnings;
+
+  bool get isQuick => savedRequestId == null;
+
+  bool get dirty {
+    final snap = savedSnapshot;
+    if (snap == null) return false;
+    return !spec.sameContentAs(snap);
+  }
+
+  bool get isRunning => run is RunInFlight;
+
+  RequestTab copyWith({
+    RequestSpec? spec,
+    String? savedRequestId,
+    RequestSpec? savedSnapshot,
+    RunState? run,
+    List<String>? warnings,
+  }) => RequestTab(
+    id: id,
+    spec: spec ?? this.spec,
+    savedRequestId: savedRequestId ?? this.savedRequestId,
+    savedSnapshot: savedSnapshot ?? this.savedSnapshot,
+    run: run ?? this.run,
+    warnings: warnings ?? this.warnings,
+  );
+}
+
+class TabsState {
+  const TabsState(this.tabs, this.activeId);
+
+  final List<RequestTab> tabs;
+  final String? activeId;
+
+  RequestTab? get active {
+    for (final t in tabs) {
+      if (t.id == activeId) return t;
+    }
+    return tabs.isEmpty ? null : tabs.first;
+  }
+}
+
+/// Open tabs, their edits and their sends.
+class TabsController extends Notifier<TabsState> {
+  TabsController([this._restored = const []]);
+
+  final List<StoredTab> _restored;
+  Timer? _persist;
+
+  @override
+  TabsState build() {
+    ref.onDispose(() => _persist?.cancel());
+    if (_restored.isEmpty) {
+      final tab = RequestTab(id: newId(), spec: RequestSpec());
+      return TabsState([tab], tab.id);
+    }
+    final tabs = [
+      for (final s in _restored)
+        RequestTab(
+          id: s.id,
+          spec: s.spec,
+          savedRequestId: s.savedRequestId,
+          savedSnapshot: s.savedRequestId == null ? null : s.spec,
+        ),
+    ];
+    final active = _restored.where((s) => s.active).map((s) => s.id).firstOrNull ?? tabs.first.id;
+    return TabsState(tabs, active);
+  }
+
+  void _set(TabsState next, {bool persist = true}) {
+    state = next;
+    if (persist) {
+      _persist?.cancel();
+      _persist = Timer(const Duration(milliseconds: 400), _save);
+    }
+  }
+
+  Future<void> _save() => ref.read(tabsRepositoryProvider).save([
+    for (final t in state.tabs) StoredTab(t.id, t.spec, t.savedRequestId, active: t.id == state.activeId),
+  ]);
+
+  /// Saves tabs now (on quit).
+  Future<void> flush() async {
+    _persist?.cancel();
+    await _save();
+  }
+
+  RequestTab? tab(String id) => state.tabs.where((t) => t.id == id).firstOrNull;
+
+  /// Opens a new quick-request tab and returns its id.
+  String newTab([RequestSpec? spec]) {
+    final tab = RequestTab(id: newId(), spec: spec ?? RequestSpec());
+    final active = state.tabs.indexWhere((t) => t.id == state.activeId);
+    final tabs = [...state.tabs]..insert(active < 0 ? state.tabs.length : active + 1, tab);
+    _set(TabsState(tabs, tab.id));
+    return tab.id;
+  }
+
+  /// Opens a saved request, focusing its tab if already open.
+  void openSaved(RequestSpec spec) {
+    final existing = state.tabs.where((t) => t.savedRequestId == spec.id).firstOrNull;
+    if (existing != null) {
+      select(existing.id);
+      return;
+    }
+    final tab = RequestTab(id: newId(), spec: spec, savedRequestId: spec.id, savedSnapshot: spec);
+    _set(TabsState([...state.tabs, tab], tab.id));
+  }
+
+  void select(String id) => _set(TabsState(state.tabs, id));
+
+  void close(String id) {
+    final index = state.tabs.indexWhere((t) => t.id == id);
+    if (index < 0) return;
+    final closing = state.tabs[index];
+    if (closing.run case RunInFlight(:final cancel)) cancel.cancel();
+    final tabs = [...state.tabs]..removeAt(index);
+    if (tabs.isEmpty) {
+      final fresh = RequestTab(id: newId(), spec: RequestSpec());
+      _set(TabsState([fresh], fresh.id));
+      return;
+    }
+    final activeId = state.activeId == id ? tabs[index.clamp(0, tabs.length - 1)].id : state.activeId;
+    _set(TabsState(tabs, activeId));
+  }
+
+  void _replace(String id, RequestTab Function(RequestTab) update, {bool persist = true}) {
+    _set(TabsState([for (final t in state.tabs) t.id == id ? update(t) : t], state.activeId), persist: persist);
+  }
+
+  void updateSpec(String id, RequestSpec Function(RequestSpec) update) =>
+      _replace(id, (t) => t.copyWith(spec: update(t.spec)));
+
+  /// Replaces the whole spec (cURL paste), keeping the tab's identity, name
+  /// and saved link. Returns the previous spec for undo.
+  RequestSpec? replaceSpec(String id, RequestSpec next) {
+    final t = tab(id);
+    if (t == null) return null;
+    final previous = t.spec;
+    _replace(
+      id,
+      (t) => t.copyWith(
+        spec: next.copyWith(
+          id: previous.id,
+          name: previous.name,
+          collectionId: previous.collectionId,
+          createdAt: previous.createdAt,
+        ),
+      ),
+    );
+    return previous;
+  }
+
+  /// Marks [id] as saved as [stored].
+  void markSaved(String id, RequestSpec stored) =>
+      _replace(id, (t) => t.copyWith(spec: stored, savedRequestId: stored.id, savedSnapshot: stored));
+
+  /// Builds and sends the tab's request; records history.
+  Future<void> send(String id) async {
+    final t = tab(id);
+    if (t == null || t.isRunning) return;
+    final spec = t.spec;
+    final startedAt = DateTime.now();
+    final builder = RequestBuilder(defaults: ref.read(defaultSettingsProvider));
+    final ResolvedRequest resolved;
+    try {
+      final inherited = await ref.read(workspaceRepositoryProvider).inheritedAuth(spec.collectionId);
+      resolved = builder.resolve(spec, ref.read(variableChainProvider), inheritedAuth: inherited);
+    } on RequestBuildException catch (e) {
+      _replace(
+        id,
+        (t) => t.copyWith(
+          run: RunDone(ExecutionFailure(e.error, startedAt: startedAt, elapsed: Duration.zero), null),
+          warnings: const [],
+        ),
+        persist: false,
+      );
+      return;
+    }
+    final cancel = CancelToken();
+    _replace(id, (t) => t.copyWith(run: RunInFlight(cancel, startedAt), warnings: resolved.warnings), persist: false);
+    final outcome = await ref.read(executorProvider).execute(resolved, cancel: cancel);
+    if (!ref.mounted) return;
+    if (tab(id) != null) {
+      _replace(id, (t) => t.copyWith(run: RunDone(outcome, resolved)), persist: false);
+    }
+    if (outcome case ExecutionFailure(error: ExecutionError(kind: ExecutionErrorKind.cancelled))) return;
+    await ref.read(historyRepositoryProvider).add(spec, outcome, savedRequestId: t.savedRequestId);
+  }
+
+  void cancel(String id) {
+    if (tab(id)?.run case RunInFlight(:final cancel)) cancel.cancel();
+  }
+}
+
+/// Overridden in `main` with restored tabs.
+final tabsProvider = NotifierProvider<TabsController, TabsState>(TabsController.new);
+
+final activeTabProvider = Provider<RequestTab?>((ref) => ref.watch(tabsProvider).active);

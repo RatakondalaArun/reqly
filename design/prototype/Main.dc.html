@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly — Quick Request workspace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.urlin::placeholder{color:var(--faint)}
+.urlin::selection{background:rgba(142,166,255,.35)}
+</style>
+</helmet>
+<div onKeyDown="{{onKey}}" style="{{themeVars}} position: relative; width: 100%; height: 900px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+  <!-- Title bar -->
+  <header style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 84px; border-bottom: 1px solid var(--line); background: var(--panel)">
+    <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -0.01em">
+      <span class="mono" style="width: 18px; height: 18px; border-radius: 5px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; color: var(--accentInk); font-size: 11px; font-weight: 700">r</span>
+      reqly
+    </div>
+    <span style="color: var(--faint)">/</span>
+    <button style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent">Glance API
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </button>
+    <button onClick="{{openPalette}}" aria-label="Open command palette" style="margin-left: auto; margin-right: auto; width: 360px; max-width: 36%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <span style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis">Search, run a command, or paste cURL</span>
+      <span class="mono" style="margin-left: auto; font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px">⌘K</span>
+    </button>
+    <button style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised)">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--get)"></span>
+      Development
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </button>
+    <div role="radiogroup" aria-label="Theme" title="{{themeTitle}}" style="display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg)">
+      <button role="radio" aria-checked="{{isLight}}" aria-label="Light theme" onClick="{{setLight}}" style="{{lightStyle}}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+      </button>
+      <button role="radio" aria-checked="{{isDark}}" aria-label="Dark theme" onClick="{{setDark}}" style="{{darkStyle}}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+      </button>
+      <button role="radio" aria-checked="{{isAuto}}" aria-label="Auto theme, follows system" onClick="{{setAuto}}" style="{{autoStyle}}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>
+        <span style="font-size: 11.5px">Auto</span>
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex">
+
+    <!-- Sidebar -->
+    <nav aria-label="Workspace" style="width: 256px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel)">
+      <div style="padding: 12px">
+        <button onClick="{{newQuick}}" style="width: 100%; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 7px; background: var(--accent); color: var(--accentInk); font-weight: 600">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          Quick request
+          <span class="mono" style="margin-left: auto; font-size: 11px; opacity: .75">⌘N</span>
+        </button>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 14px">
+        <section>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Collections
+            <button aria-label="New collection" style="border: 0; background: transparent; color: var(--muted); padding: 0; display: inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+          <sc-for list="{{tree}}" as="row" hint-placeholder-count="12">
+            <button onClick="{{row.pick}}" style="{{row.style}}">
+              <sc-if value="{{row.isFolder}}" hint-placeholder-val="{{false}}">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="{{row.chev}}"><path d="m9 6 6 6-6 6"></path></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--muted)"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+              </sc-if>
+              <sc-if value="{{row.isReq}}" hint-placeholder-val="{{true}}">
+                <span class="mono" style="{{row.methodStyle}}">{{row.method}}</span>
+              </sc-if>
+              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{row.label}}</span>
+            </button>
+          </sc-for>
+        </section>
+        <section>
+          <div style="padding: 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Favorites</div>
+          <button style="width: 100%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; text-align: left">
+            <span class="mono" style="width: 44px; font-size: 10.5px; font-weight: 500; color: var(--post)">POST</span>Login
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-left: auto; color: var(--post)"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg>
+          </button>
+        </section>
+        <section>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">History <a href="History.dc.html" style="text-transform: none; letter-spacing: 0; font-weight: 500; text-decoration: none; color: var(--accent)">View all</a></div>
+          <sc-for list="{{history}}" as="h" hint-placeholder-count="4">
+            <button style="width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left">
+              <span style="display: flex; gap: 8px; align-items: center; width: 100%">
+                <span class="mono" style="{{h.methodStyle}}">{{h.method}}</span>
+                <span class="mono" style="font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1">{{h.path}}</span>
+              </span>
+              <span style="display: flex; gap: 8px; padding-left: 52px; font-size: 11px; color: var(--muted)"><span style="{{h.statusStyle}}">{{h.status}}</span>{{h.time}} · {{h.ago}}</span>
+            </button>
+          </sc-for>
+        </section>
+      </div>
+      <div style="border-top: 1px solid var(--line); padding: 8px; display: flex; gap: 4px">
+        <a href="Environments.dc.html" style="flex: 1; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; text-decoration: none; color: var(--muted)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>Environments</a>
+        <a href="Import.dc.html" style="flex: 1; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; text-decoration: none; color: var(--muted)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"></path></svg>Import</a>
+      </div>
+    </nav>
+
+    <!-- Request + response -->
+    <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <!-- Open tabs -->
+      <div role="tablist" aria-label="Open requests" style="height: 36px; flex-shrink: 0; display: flex; align-items: stretch; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+          <div style="{{t.style}}">
+            <button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 14px; border: 0; background: transparent; color: inherit; white-space: nowrap">
+              <span class="mono" style="{{t.methodStyle}}">{{t.method}}</span>
+              <span>{{t.label}}</span>
+              <sc-if value="{{t.dirty}}" hint-placeholder-val="{{false}}"><span aria-label="Unsaved changes" style="width: 6px; height: 6px; border-radius: 50%; background: var(--text)"></span></sc-if>
+            </button>
+            <button onClick="{{t.close}}" aria-label="Close tab" style="width: 22px; height: 22px; margin-right: 8px; border: 0; border-radius: 5px; background: transparent; color: var(--faint); display: inline-flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+          </div>
+        </sc-for>
+        <button onClick="{{newQuick}}" aria-label="New quick request" title="New quick request (⌘N)" style="width: 36px; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+
+      <sc-if value="{{noTabs}}" hint-placeholder-val="{{false}}">
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted)">
+          <span>No open requests</span>
+          <button onClick="{{newQuick}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--accent); color: var(--accentInk); font-weight: 600">New quick request <span class="mono" style="font-size: 11px; opacity: .7">⌘N</span></button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{hasTab}}" hint-placeholder-val="{{true}}">
+      <!-- URL bar -->
+      <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line)">
+        <div style="display: flex; gap: 8px; align-items: stretch">
+          <div style="flex: 1; min-width: 0; height: 38px; display: flex; align-items: stretch; border: 1px solid var(--lineStrong); border-radius: 8px; background: var(--raised); overflow: hidden">
+            <button onClick="{{cycleMethod}}" aria-label="HTTP method" class="mono" style="{{methodBtnStyle}}">{{method}}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </button>
+            <div style="position: relative; flex: 1; min-width: 0; overflow: hidden">
+              <div aria-hidden="true" class="mono" style="position: absolute; inset: 0; padding: 0 12px; line-height: 36px; font-size: 13px; white-space: pre; pointer-events: none">
+                <div style="{{overlayShift}}"><sc-for list="{{urlSegs}}" as="sg" hint-placeholder-count="2"><span style="{{sg.style}}">{{sg.text}}</span></sc-for></div>
+              </div>
+              <input id="url" class="urlin mono" aria-label="Request URL" spellcheck="false" autocomplete="off" placeholder="Paste a cURL command or enter a URL" value="{{url}}" onChange="{{onUrl}}" onPaste="{{onPaste}}" onScroll="{{onScroll}}" ref="{{setUrlEl}}" style="position: absolute; inset: 0; width: 100%; box-sizing: border-box; padding: 0 12px; border: 0; outline: none; background: transparent; color: transparent; caret-color: var(--text); font-size: 13px; line-height: 36px">
+            </div>
+          </div>
+          <button onClick="{{send}}" style="{{sendStyle}}">
+            <sc-if value="{{loading}}" hint-placeholder-val="{{false}}">Cancel</sc-if>
+            <sc-if value="{{notLoading}}" hint-placeholder-val="{{true}}">Send <span class="mono" style="font-size: 11px; opacity: .7">⌘↵</span></sc-if>
+          </button>
+          <button onClick="{{openSave}}" style="height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised)">Save <span class="mono" style="font-size: 11px; color: var(--muted)">⌘S</span></button>
+        </div>
+        <sc-if value="{{showResolved}}" hint-placeholder-val="{{true}}">
+          <div class="mono" style="display: flex; gap: 16px; font-size: 11.5px; color: var(--muted); padding-left: 2px; white-space: nowrap; overflow: hidden">
+            <span style="overflow: hidden; text-overflow: ellipsis">→ {{resolved}}</span>
+            <sc-if value="{{hasMissing}}" hint-placeholder-val="{{false}}"><span style="color: var(--post)">⚠ {{missing}} not defined</span></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{showHint}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); padding-left: 2px">
+            <span>Paste a cURL command into the URL bar and every field fills in.</span>
+            <button onClick="{{trySample}}" style="border: 0; background: transparent; padding: 0; color: var(--accent)">Try a sample cURL</button>
+          </div>
+        </sc-if>
+      </div>
+
+      <div style="flex: 1; min-height: 0; display: flex">
+        <!-- Request config -->
+        <section aria-label="Request" style="flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line)">
+          <div role="tablist" style="height: 38px; flex-shrink: 0; display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line)">
+            <sc-for list="{{reqTabs}}" as="rt" hint-placeholder-count="5">
+              <button role="tab" onClick="{{rt.pick}}" style="{{rt.style}}">{{rt.label}}<sc-if value="{{rt.hasCount}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; color: var(--muted)">{{rt.count}}</span></sc-if></button>
+            </sc-for>
+          </div>
+          <div style="flex: 1; min-height: 0; overflow: auto">
+
+          <sc-if value="{{tabParams}}" hint-placeholder-val="{{true}}">
+            <div style="padding: 8px 12px; display: flex; flex-direction: column">
+              <div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 4px; font-size: 11px; color: var(--muted); font-weight: 500">
+                <span></span><span>Key</span><span>Value</span>
+              </div>
+              <sc-for list="{{params}}" as="p" hint-placeholder-count="3">
+                <div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 0 4px; height: 34px; border-top: 1px solid var(--line)">
+                  <button onClick="{{p.toggle}}" aria-label="Toggle parameter" style="{{p.boxStyle}}"><sc-if value="{{p.on}}" hint-placeholder-val="{{true}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="m5 12 5 5L20 7"></path></svg></sc-if></button>
+                  <span class="mono" style="{{p.textStyle}}">{{p.key}}</span>
+                  <span class="mono" style="{{p.textStyle}}">{{p.value}}</span>
+                </div>
+              </sc-for>
+              <div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 0 4px; height: 34px; border-top: 1px solid var(--line); color: var(--faint)">
+                <span></span><span>Add parameter</span><span>Value</span>
+              </div>
+              <div style="display: flex; gap: 16px; padding: 10px 4px; font-size: 12px">
+                <button style="border: 0; background: transparent; padding: 0; color: var(--accent)">Bulk edit</button>
+                <span style="color: var(--muted)">Params and the URL stay in sync both ways</span>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{tabHeaders}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 8px 12px">
+              <sc-for list="{{headers}}" as="hd" hint-placeholder-count="3">
+                <div style="display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; align-items: center; padding: 0 4px; min-height: 34px; border-bottom: 1px solid var(--line)">
+                  <span style="width: 16px; height: 16px; border-radius: 4px; background: var(--accent); color: var(--accentInk); display: inline-flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="m5 12 5 5L20 7"></path></svg></span>
+                  <span class="mono" style="font-size: 12.5px">{{hd.key}}</span>
+                  <span class="mono" style="font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{hd.value}}</span>
+                </div>
+              </sc-for>
+              <sc-if value="{{noHeaders}}" hint-placeholder-val="{{false}}"><div style="padding: 10px 4px; color: var(--muted)">No headers. Content-Type is added from the body type.</div></sc-if>
+              <sc-if value="{{showInherited}}" hint-placeholder-val="{{true}}">
+                <div style="margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: 12px; color: var(--muted)">Inherited from collection <b style="color: var(--text); font-weight: 500">Glance API</b>: Authorization (Bearer), X-Client: reqly</div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{tabBody}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; gap: 4px; flex-wrap: wrap">
+                <sc-for list="{{bodyTypes}}" as="bt" hint-placeholder-count="6">
+                  <span style="{{bt.style}}">{{bt.label}}</span>
+                </sc-for>
+              </div>
+              <sc-if value="{{bodyIsText}}" hint-placeholder-val="{{true}}">
+                <div class="mono" style="padding: 10px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font-size: 12.5px; line-height: 1.7; overflow: auto">
+                  <sc-for list="{{bodyLines}}" as="bl" hint-placeholder-count="5">
+                    <div style="display: flex; padding-right: 12px"><span style="width: 36px; flex-shrink: 0; text-align: right; padding-right: 10px; color: var(--faint)">{{bl.n}}</span><span style="white-space: pre">{{bl.text}}</span></div>
+                  </sc-for>
+                </div>
+                <div style="display: flex; gap: 16px; font-size: 12px"><button style="border: 0; background: transparent; padding: 0; color: var(--accent)">Format ⇧⌥F</button><span style="color: var(--muted)">Content-Type set from the body type unless you set one</span></div>
+              </sc-if>
+              <sc-if value="{{bodyIsForm}}" hint-placeholder-val="{{false}}">
+                <div>
+                  <sc-for list="{{formRows}}" as="fr" hint-placeholder-count="3">
+                    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 56px; gap: 8px; align-items: center; height: 34px; border-bottom: 1px solid var(--line)">
+                      <span class="mono" style="font-size: 12.5px">{{fr.key}}</span>
+                      <span class="mono" style="font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{fr.value}}</span>
+                      <span style="font-size: 11px; color: var(--muted); text-align: right">{{fr.kind}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{bodyIsNone}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 2px; color: var(--muted)">This request has no body.</div></sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{tabAuth}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; max-width: 560px">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <span style="font-size: 12px; color: var(--muted)">Type</span>
+                <div style="display: flex; gap: 4px; flex-wrap: wrap">
+                  <sc-for list="{{authTypes}}" as="at" hint-placeholder-count="5"><span style="{{at.style}}">{{at.label}}</span></sc-for>
+                </div>
+              </div>
+              <div style="padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); display: flex; flex-direction: column; gap: 6px">
+                <span>{{authTitle}}</span>
+                <span class="mono" style="font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{authDetail}}</span>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{tabSettings}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; max-width: 520px">
+              <div style="display: flex; justify-content: space-between; align-items: center; height: 32px; border-bottom: 1px solid var(--line)"><span>Timeout</span><span class="mono">30 000 ms</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; height: 32px; border-bottom: 1px solid var(--line)"><span>Follow redirects</span><span class="mono">on · max 5</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; height: 32px; border-bottom: 1px solid var(--line)"><span>Verify TLS certificate</span><span class="mono">{{tlsLabel}}</span></div>
+              <span style="font-size: 12px; color: var(--muted)">Turning off TLS verification shows a warning on every send.</span>
+            </div>
+          </sc-if>
+          </div>
+        </section>
+
+        <!-- Response -->
+        <section aria-label="Response" style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--panel)">
+          <div style="height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-bottom: 1px solid var(--line)">
+            <sc-if value="{{loading}}" hint-placeholder-val="{{false}}"><span style="color: var(--muted)">Waiting for response…</span></sc-if>
+            <sc-if value="{{noResponse}}" hint-placeholder-val="{{false}}"><span style="color: var(--muted)">No response yet</span></sc-if>
+            <sc-if value="{{hasResponse}}" hint-placeholder-val="{{true}}">
+              <span class="mono" style="padding: 2px 8px; border-radius: 5px; background: var(--okSoft); color: var(--get); font-weight: 500">200 OK</span>
+              <span class="mono" style="color: var(--muted)">{{resTime}}</span>
+              <span class="mono" style="color: var(--muted)">{{resSize}}</span>
+              <div role="tablist" style="margin-left: auto; display: flex; gap: 2px">
+                <sc-for list="{{resTabs}}" as="r" hint-placeholder-count="3">
+                  <button role="tab" onClick="{{r.pick}}" style="{{r.style}}">{{r.label}}</button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+
+          <sc-if value="{{noResponse}}" hint-placeholder-val="{{false}}">
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted)">
+              <span>Send the request to see the response</span>
+              <span class="mono" style="font-size: 11px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px">⌘↵</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{showBody}}" hint-placeholder-val="{{true}}">
+            <div style="height: 36px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-bottom: 1px solid var(--line)">
+              <span style="padding: 3px 9px; border-radius: 5px; background: var(--raised); font-weight: 500">Pretty</span>
+              <span style="padding: 3px 9px; color: var(--muted)">Raw</span>
+              <span style="padding: 3px 9px; color: var(--muted)">Tree</span>
+              <span style="margin-left: auto; display: flex; gap: 4px">
+                <sc-if value="{{canFold}}" hint-placeholder-val="{{true}}"><button onClick="{{toggleFold}}" style="border: 0; background: transparent; color: var(--muted); padding: 3px 6px; font-size: 12px">{{foldLabel}}</button></sc-if>
+                <button aria-label="Search response" style="width: 26px; height: 26px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+                <button aria-label="Copy response" style="width: 26px; height: 26px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg></button>
+              </span>
+            </div>
+            <div class="mono" style="flex: 1; min-height: 0; overflow: auto; padding: 10px 0; font-size: 12.5px; line-height: 1.75">
+              <sc-for list="{{jsonLines}}" as="ln" hint-placeholder-count="14">
+                <div style="{{ln.rowStyle}}">
+                  <span style="width: 40px; flex-shrink: 0; text-align: right; padding-right: 10px; color: var(--faint)">{{ln.n}}</span>
+                  <span style="width: 14px; flex-shrink: 0; color: var(--muted)">{{ln.fold}}</span>
+                  <span style="white-space: pre">{{ln.indent}}</span>
+                  <sc-if value="{{ln.hasKey}}" hint-placeholder-val="{{true}}"><span style="color: var(--jk); white-space: nowrap">"{{ln.key}}"</span><span style="color: var(--muted); white-space: pre">: </span></sc-if>
+                  <span style="{{ln.valStyle}}">{{ln.val}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div class="mono" style="height: 28px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted)">
+              <span>{{resFooter}}</span>
+              <span style="margin-left: auto">application/json · utf-8</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{showHeaders}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 8px 14px">
+              <sc-for list="{{resHeaders}}" as="rh" hint-placeholder-count="6">
+                <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line)">
+                  <span class="mono" style="font-size: 12.5px; color: var(--muted)">{{rh.k}}</span>
+                  <span class="mono" style="font-size: 12.5px">{{rh.v}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{showCookies}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 14px; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 12px; font-size: 11px; color: var(--muted); font-weight: 500"><span>Name</span><span>Value</span><span>Attributes</span></div>
+              <sc-if value="{{hasCookie}}" hint-placeholder-val="{{true}}">
+                <div class="mono" style="display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px"><span>glance_sid</span><span style="color: var(--muted)">s%3Av2.9f81c…</span><span style="color: var(--muted)">HttpOnly · Secure</span></div>
+              </sc-if>
+              <sc-if value="{{noCookie}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 0; border-top: 1px solid var(--line); color: var(--muted)">The response set no cookies.</div></sc-if>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+    <div role="status" style="position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 640px; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 10px; background: var(--toastBg); color: var(--toastInk); box-shadow: 0 12px 32px rgba(0,0,0,.28); font-size: 12.5px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink: 0; color: var(--get)"><path d="m5 12 5 5L20 7"></path></svg>
+      <span>{{toastText}}</span>
+      <sc-if value="{{toastSave}}" hint-placeholder-val="{{false}}"><button onClick="{{openSave}}" style="border: 0; background: transparent; padding: 0; color: var(--accent); font-weight: 600; white-space: nowrap">Save ⌘S</button></sc-if>
+      <sc-if value="{{toastUndo}}" hint-placeholder-val="{{true}}"><button onClick="{{undo}}" style="border: 0; background: transparent; padding: 0; color: var(--accent); font-weight: 600">Undo</button></sc-if>
+      <button onClick="{{dismissToast}}" aria-label="Dismiss" style="border: 0; background: transparent; padding: 0; color: inherit; opacity: .6; display: inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{paletteOpen}}" hint-placeholder-val="{{false}}">
+    <div onClick="{{closeOverlay}}" style="position: absolute; inset: 0; background: rgba(5,6,8,.45); display: flex; justify-content: center; align-items: flex-start; padding-top: 72px">
+      <div role="dialog" aria-label="Command palette" onClick="{{stop}}" style="width: 640px; max-width: calc(100% - 48px); border: 1px solid var(--lineStrong); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 64px rgba(0,0,0,.4); overflow: hidden">
+        <div style="height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--muted)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink: 0"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input aria-label="Search or paste cURL" spellcheck="false" autocomplete="off" placeholder="Search requests and commands, or paste a cURL command" value="{{palQ}}" onChange="{{onPalQ}}" onPaste="{{onPalPaste}}" onKeyDown="{{onPalKey}}" ref="{{setPalEl}}" style="flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--text); font-size: 14px">
+          <span class="mono" style="font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px">esc</span>
+        </div>
+        <div style="max-height: 380px; overflow: auto; padding: 6px">
+          <sc-for list="{{palItems}}" as="pi" hint-placeholder-count="6">
+            <sc-if value="{{pi.isHeader}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">{{pi.label}}</div></sc-if>
+            <sc-if value="{{pi.isItem}}" hint-placeholder-val="{{true}}">
+              <button onClick="{{pi.run}}" onMouseEnter="{{pi.hover}}" style="{{pi.style}}">
+                <sc-if value="{{pi.hasMethod}}" hint-placeholder-val="{{false}}"><span class="mono" style="{{pi.methodStyle}}">{{pi.method}}</span></sc-if>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                  <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{pi.label}}</span>
+                  <sc-if value="{{pi.hasHint}}" hint-placeholder-val="{{false}}"><span class="mono" style="font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{pi.hint}}</span></sc-if>
+                </span>
+                <sc-if value="{{pi.hasKbd}}" hint-placeholder-val="{{false}}"><span class="mono" style="font-size: 11px; color: var(--muted)">{{pi.kbd}}</span></sc-if>
+              </button>
+            </sc-if>
+          </sc-for>
+          <sc-if value="{{palEmpty}}" hint-placeholder-val="{{false}}"><div style="padding: 24px; text-align: center; color: var(--muted)">No matches</div></sc-if>
+        </div>
+        <div style="height: 34px; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted)">
+          <span>↑↓ to move · ↵ to run</span>
+          <span style="margin-left: auto">Paste a cURL command to open it as a new request</span>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{saveOpen}}" hint-placeholder-val="{{false}}">
+    <div onClick="{{closeOverlay}}" style="position: absolute; inset: 0; background: rgba(5,6,8,.55); display: flex; align-items: center; justify-content: center; padding: 24px">
+      <div role="dialog" aria-labelledby="saveTitle" onClick="{{stop}}" onKeyDown="{{onSaveKey}}" style="width: 520px; max-width: 100%; border: 1px solid var(--lineStrong); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 64px rgba(0,0,0,.4)">
+        <div style="padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--line)">
+          <h2 id="saveTitle" style="margin: 0; font-size: 15px; font-weight: 600">Save request</h2>
+          <span class="mono" style="font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{saveSummary}}</span>
+        </div>
+        <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="saveName" style="font-size: 12px; color: var(--muted)">Name</label>
+            <input id="saveName" value="{{saveName}}" onChange="{{onSaveName}}" ref="{{setSaveEl}}" style="height: 36px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--raised); outline: none; box-shadow: 0 0 0 3px var(--accentSoft)">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 12px; color: var(--muted)">Folder in Glance API</span>
+            <div style="display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px">
+              <sc-for list="{{saveFolders}}" as="sf" hint-placeholder-count="3">
+                <button onClick="{{sf.pick}}" style="{{sf.style}}">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>{{sf.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <span class="mono" style="font-size: 12px; color: var(--muted)">Saves to <span style="color: var(--text)">{{savePath}}</span></span>
+        </div>
+        <div style="padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px">
+          <button onClick="{{closeOverlay}}" style="height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent">Cancel</button>
+          <button onClick="{{doSave}}" style="height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accentInk); font-weight: 600">Save <span class="mono" style="font-size: 11px; opacity: .7">⌘↵</span></button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["auto","dark","light"],"default":"auto"},"$preview":{"width":1440,"height":900}}'>
+const ENV = { base_url: 'http://localhost:8080', site_id: 'site_blr_01', access_token: '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022a91f' };
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
+const SAMPLE = "curl -X POST 'https://api.glance.io/v1/cameras?site=site_blr_01' \\\n  -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.demo.k2a91f' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Client: reqly' \\\n  --data-raw '{\"name\":\"Lobby entrance\",\"model\":\"GX-400\",\"rtsp\":\"rtsp://10.0.4.21/stream1\"}' \\\n  --compressed";
+
+function splitUrl(url) {
+  const i = url.indexOf('?');
+  return i < 0 ? [url, ''] : [url.slice(0, i), url.slice(i + 1)];
+}
+function parseQuery(q) {
+  if (!q) return [];
+  return q.split('&').filter(Boolean).map((pair) => {
+    const i = pair.indexOf('=');
+    return { key: i < 0 ? pair : pair.slice(0, i), value: i < 0 ? '' : pair.slice(i + 1), on: true };
+  });
+}
+function buildUrl(base, params) {
+  const q = params.filter((p) => p.on).map((p) => p.value === '' ? p.key : p.key + '=' + p.value).join('&');
+  return q ? base + '?' + q : base;
+}
+function tokenize(src) {
+  const s = src.replace(/\\\r?\n/g, ' ').replace(/\^\r?\n/g, ' ');
+  const out = [];
+  let cur = '', has = false, i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { if (has) { out.push(cur); cur = ''; has = false; } i += 1; continue; }
+    has = true;
+    if (c === "'") { const j = s.indexOf("'", i + 1); const e = j < 0 ? s.length : j; cur += s.slice(i + 1, e); i = e + 1; continue; }
+    if (c === '$' && s[i + 1] === "'") {
+      let j = i + 2;
+      while (j < s.length && s[j] !== "'") {
+        if (s[j] === '\\' && j + 1 < s.length) { const n = s[j + 1]; cur += n === 'n' ? '\n' : n === 't' ? '\t' : n; j += 2; } else { cur += s[j]; j += 1; }
+      }
+      i = j + 1; continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < s.length && s[j] !== '"') {
+        if (s[j] === '\\' && j + 1 < s.length && '"\\$`'.indexOf(s[j + 1]) >= 0) { cur += s[j + 1]; j += 2; } else { cur += s[j]; j += 1; }
+      }
+      i = j + 1; continue;
+    }
+    if (c === '\\' && i + 1 < s.length) { cur += s[i + 1]; i += 2; continue; }
+    cur += c; i += 1;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+function parseCurl(text) {
+  const tk = tokenize(text.trim());
+  if (tk[0] !== 'curl') return null;
+  const ARG = { '-X': 'method', '--request': 'method', '-H': 'header', '--header': 'header', '-d': 'data', '--data': 'data', '--data-raw': 'data', '--data-binary': 'data', '--data-ascii': 'data', '--data-urlencode': 'dataurl', '--json': 'json', '-F': 'form', '--form': 'form', '--form-string': 'form', '-u': 'user', '--user': 'user', '-b': 'cookie', '--cookie': 'cookie', '-A': 'ua', '--user-agent': 'ua', '-e': 'referer', '--referer': 'referer', '--url': 'url', '-o': 'skip', '--output': 'skip', '-m': 'skip', '--max-time': 'skip', '--connect-timeout': 'skip' };
+  const QUIET = ['-G', '--get', '-k', '--insecure', '--compressed', '-L', '--location', '-s', '--silent', '-S', '--show-error', '-i', '--include', '-v', '--verbose', '-I', '--head', '-f', '--fail'];
+  let method = null, url = null, getMode = false, insecure = false, json = null, user = null;
+  const headers = [], data = [], form = [], ignored = [];
+  for (let i = 1; i < tk.length; i += 1) {
+    let t = tk[i], val = null;
+    if (t.startsWith('--') && t.indexOf('=') > 2) { val = t.slice(t.indexOf('=') + 1); t = t.slice(0, t.indexOf('=')); }
+    else if (/^-[A-Za-z]./.test(t) && ARG[t.slice(0, 2)]) { val = t.slice(2); t = t.slice(0, 2); }
+    const kind = ARG[t];
+    if (kind) {
+      if (val === null) { i += 1; val = tk[i] == null ? '' : tk[i]; }
+      if (kind === 'method') method = val.toUpperCase();
+      else if (kind === 'header') { const c = val.indexOf(':'); if (c > 0) headers.push({ key: val.slice(0, c).trim(), value: val.slice(c + 1).trim(), on: true }); }
+      else if (kind === 'data') data.push(val.startsWith('$') ? val.slice(1) : val);
+      else if (kind === 'dataurl') { const e = val.indexOf('='); data.push(e < 0 ? encodeURIComponent(val) : val.slice(0, e + 1) + encodeURIComponent(val.slice(e + 1))); }
+      else if (kind === 'json') json = (json || '') + val;
+      else if (kind === 'form') form.push(val);
+      else if (kind === 'user') user = val;
+      else if (kind === 'cookie') headers.push({ key: 'Cookie', value: val, on: true });
+      else if (kind === 'ua') headers.push({ key: 'User-Agent', value: val, on: true });
+      else if (kind === 'referer') headers.push({ key: 'Referer', value: val, on: true });
+      else if (kind === 'url') url = val;
+      continue;
+    }
+    if (t === '-G' || t === '--get') { getMode = true; continue; }
+    if (t === '-I' || t === '--head') { method = 'HEAD'; continue; }
+    if (t === '-k' || t === '--insecure') { insecure = true; continue; }
+    if (QUIET.indexOf(t) >= 0) continue;
+    if (t.startsWith('-')) { ignored.push(t); continue; }
+    if (!url) url = t;
+  }
+  if (!url) return null;
+  if (url.indexOf('://') < 0) url = 'http://' + url;
+  let auth = { type: 'none' };
+  const kept = [];
+  headers.forEach((h) => {
+    const lk = h.key.toLowerCase();
+    const bearer = /^Bearer\s+(.+)$/i.exec(h.value);
+    const basic = /^Basic\s+(.+)$/i.exec(h.value);
+    if (lk === 'authorization' && bearer) { auth = { type: 'bearer', token: bearer[1] }; return; }
+    if (lk === 'authorization' && basic) {
+      let dec = '';
+      try { dec = atob(basic[1]); } catch (e) { dec = ''; }
+      const c = dec.indexOf(':');
+      if (c >= 0) { auth = { type: 'basic', user: dec.slice(0, c), pass: dec.slice(c + 1) }; return; }
+    }
+    kept.push(h);
+  });
+  if (user !== null) { const c = user.indexOf(':'); auth = { type: 'basic', user: c < 0 ? user : user.slice(0, c), pass: c < 0 ? '' : user.slice(c + 1) }; }
+  const ctH = kept.find((h) => h.key.toLowerCase() === 'content-type');
+  const ct = ctH ? ctH.value.toLowerCase() : '';
+  let bodyType = 'none', body = '', formRows = [];
+  if (json !== null) {
+    bodyType = 'json'; body = json;
+    if (!ctH) kept.push({ key: 'Content-Type', value: 'application/json', on: true });
+  } else if (form.length) {
+    bodyType = 'multipart';
+    formRows = form.map((f) => { const e = f.indexOf('='); const v = e < 0 ? '' : f.slice(e + 1); return { key: e < 0 ? f : f.slice(0, e), value: v.startsWith('@') ? v.slice(1) : v, kind: v.startsWith('@') ? 'file' : 'text' }; });
+  } else if (data.length) {
+    const raw = data.join('&');
+    if (getMode) url = url + (url.indexOf('?') < 0 ? '?' : '&') + raw;
+    else {
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+      if (ct.indexOf('json') >= 0 || (!ct && parsed !== null && typeof parsed === 'object')) { bodyType = 'json'; body = raw; }
+      else if (ct.indexOf('x-www-form-urlencoded') >= 0 || (!ct && /^[^=&\s]+=[^&]*(&[^=&\s]+=[^&]*)*$/.test(raw))) { bodyType = 'form'; formRows = raw.split('&').map((p) => { const e = p.indexOf('='); return { key: e < 0 ? p : p.slice(0, e), value: e < 0 ? '' : decodeURIComponent(p.slice(e + 1).replace(/\+/g, ' ')), kind: 'text' }; }); }
+      else if (ct.indexOf('xml') >= 0) { bodyType = 'xml'; body = raw; }
+      else { bodyType = 'text'; body = raw; }
+    }
+  }
+  if (bodyType === 'json') { try { body = JSON.stringify(JSON.parse(body), null, 2); } catch (e) { /* keep as typed */ } }
+  if (!method) method = (bodyType !== 'none' && !getMode) ? 'POST' : 'GET';
+  const parts = splitUrl(url);
+  return { method, url, params: parseQuery(parts[1]), headers: kept, bodyType, body, formRows, auth, insecure, ignored };
+}
+function curlSummary(r) {
+  const bits = [r.method, r.headers.length + ' header' + (r.headers.length === 1 ? '' : 's')];
+  if (r.params.length) bits.push(r.params.length + ' param' + (r.params.length === 1 ? '' : 's'));
+  if (r.bodyType !== 'none') bits.push({ json: 'JSON', text: 'text', xml: 'XML', form: 'form', multipart: 'multipart' }[r.bodyType] + ' body');
+  if (r.auth.type !== 'none') bits.push(r.auth.type === 'bearer' ? 'Bearer auth' : 'Basic auth');
+  if (r.insecure) bits.push('TLS check off');
+  let text = bits.join(' \u00b7 ');
+  if (r.ignored.length) text += ' \u00b7 ignored ' + r.ignored.join(' ');
+  return text;
+}
+function labelFor(url) {
+  const path = splitUrl(url)[0].replace(/^[a-z]+:\/\/[^/]+/i, '');
+  const segs = path.split('/').filter(Boolean);
+  return segs.length ? segs.slice(-1)[0] : (url.replace(/^[a-z]+:\/\//i, '').split('/')[0] || 'New request');
+}
+function toLines(value) {
+  const rows = [];
+  const walk = (v, d, k, comma) => {
+    const c = comma ? ',' : '';
+    if (v !== null && typeof v === 'object') {
+      const arr = Array.isArray(v);
+      const entries = arr ? v.map((x) => [null, x]) : Object.keys(v).map((key) => [key, v[key]]);
+      if (!entries.length) { rows.push([d, k, (arr ? '[]' : '{}') + c, 'p']); return; }
+      rows.push([d, k, arr ? '[' : '{', 'p', '\u25be']);
+      entries.forEach((e, i) => walk(e[1], d + 1, e[0], i < entries.length - 1));
+      rows.push([d, null, (arr ? ']' : '}') + c, 'p']);
+    } else {
+      const kind = typeof v === 'string' ? 's' : typeof v === 'number' ? 'n' : 'b';
+      rows.push([d, k, (typeof v === 'string' ? JSON.stringify(v) : String(v)) + c, kind]);
+    }
+  };
+  walk(value, 0, null, false);
+  return rows;
+}
+function newTab(n) {
+  return { id: 'q' + n, label: 'New request', quick: true, dirty: false, method: 'GET', url: '', params: [], headers: [], bodyType: 'none', body: '', formRows: [], auth: { type: 'none' }, insecure: false, sent: false, response: null };
+}
+const USERS_TAB = { id: 'users', label: 'Get users', quick: false, dirty: true, method: 'GET', url: '{{base_url}}/api/v1/users?page=1&limit=20', params: [{ key: 'page', value: '1', on: true }, { key: 'limit', value: '20', on: true }, { key: 'role', value: 'operator', on: false }], headers: [{ key: 'Accept', value: 'application/json', on: true }, { key: 'X-Request-Id', value: '{{$uuid}}', on: true }, { key: 'Accept-Language', value: 'en-IN', on: true }], bodyType: 'none', body: '', formRows: [], auth: { type: 'inherit' }, insecure: false, sent: true, response: 'users' };
+const LOGIN_TAB = { id: 'login', label: 'Login', quick: false, dirty: false, method: 'POST', url: '{{base_url}}/api/v1/auth/login', params: [], headers: [{ key: 'Content-Type', value: 'application/json', on: true }], bodyType: 'json', body: '{\n  "email": "priya.nair@glance.io",\n  "password": "{{login_password}}"\n}', formRows: [], auth: { type: 'none' }, insecure: false, sent: false, response: null };
+const CAMS_TAB = { id: 'cams', label: 'List cameras', quick: false, dirty: false, method: 'GET', url: '{{base_url}}/api/v1/cameras?site={{site_id}}', params: [{ key: 'site', value: '{{site_id}}', on: true }], headers: [{ key: 'Accept', value: 'application/json', on: true }], bodyType: 'none', body: '', formRows: [], auth: { type: 'inherit' }, insecure: false, sent: false, response: null };
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      themeMode: props.theme || 'auto', sysDark: true,
+      tabs: [USERS_TAB, LOGIN_TAB, CAMS_TAB], active: 'users', seq: 1,
+      reqTab: 'params', resTab: 'body', loading: false, folded: false, scrollX: 0,
+      open: { auth: true, users: true, cams: false }, toast: null,
+      palette: false, palQ: '', palSel: 0,
+      saveOpen: false, saveName: '', saveFolder: 'users', saved: []
+    };
+  }
+  openPalette() {
+    this.setState({ palette: true, palQ: '', palSel: 0, saveOpen: false });
+    setTimeout(() => { if (this.palEl) this.palEl.focus(); }, 30);
+  }
+  createFromCurl(text) {
+    const r = parseCurl(text);
+    if (!r) { this.showToast({ text: 'That text is not a cURL command Reqly can read (it needs curl and a URL)' }); return false; }
+    const n = this.state.seq;
+    const t = Object.assign(newTab(n), { method: r.method, url: r.url, params: r.params, headers: r.headers, bodyType: r.bodyType, body: r.body, formRows: r.formRows, auth: r.auth, insecure: r.insecure, label: labelFor(r.url), dirty: true });
+    clearTimeout(this.timer);
+    this.setState({ tabs: this.state.tabs.concat([t]), active: t.id, seq: n + 1, palette: false, palQ: '', reqTab: r.bodyType !== 'none' ? 'body' : 'params', resTab: 'body', loading: false, scrollX: 0 });
+    this.showToast({ text: 'New request from cURL: ' + curlSummary(r), save: true });
+    return true;
+  }
+  openSave() {
+    const tab = this.activeTab();
+    if (!tab) return;
+    this.setState({ saveOpen: true, palette: false, saveName: tab.label === 'New request' ? '' : tab.label, saveFolder: tab.folder || 'users' });
+    setTimeout(() => { if (this.saveEl) { this.saveEl.focus(); this.saveEl.select(); } }, 30);
+  }
+  doSave() {
+    const s = this.state;
+    const tab = this.activeTab();
+    if (!tab) return;
+    const name = s.saveName.trim() || tab.label;
+    const folder = s.saveFolder;
+    const builtIn = ['users', 'login', 'cams'].indexOf(tab.id) >= 0;
+    const saved = builtIn ? s.saved : s.saved.filter((x) => x.id !== tab.id).concat([{ id: tab.id, folder }]);
+    const names = { auth: 'Authentication', users: 'Users', cams: 'Cameras' };
+    this.setState({
+      tabs: s.tabs.map((x) => (x.id === tab.id ? Object.assign({}, x, { quick: false, dirty: false, label: name, folder }) : x)),
+      saved, saveOpen: false, open: Object.assign({}, s.open, { [folder]: true })
+    });
+    this.showToast({ text: 'Saved to Glance API / ' + names[folder] + ' / ' + name });
+  }
+  componentDidMount() {
+    if (window.matchMedia) {
+      this.mq = window.matchMedia('(prefers-color-scheme: dark)');
+      this.onMq = (e) => this.setState({ sysDark: e.matches });
+      this.setState({ sysDark: this.mq.matches });
+      if (this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
+    }
+  }
+  componentDidUpdate(prev) {
+    if (prev.theme !== this.props.theme && this.props.theme) this.setState({ themeMode: this.props.theme });
+  }
+  componentWillUnmount() {
+    clearTimeout(this.timer); clearTimeout(this.toastTimer);
+    if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq);
+  }
+  activeTab() { return this.state.tabs.find((t) => t.id === this.state.active) || null; }
+  patchTab(id, patch) { this.setState({ tabs: this.state.tabs.map((t) => (t.id === id ? Object.assign({}, t, patch) : t)) }); }
+  focusUrl() { setTimeout(() => { if (this.urlEl) this.urlEl.focus(); }, 30); }
+  showToast(toast) {
+    clearTimeout(this.toastTimer);
+    this.setState({ toast });
+    this.toastTimer = setTimeout(() => this.setState({ toast: null }), 7000);
+  }
+  newQuick() {
+    const n = this.state.seq;
+    const t = newTab(n);
+    clearTimeout(this.timer);
+    this.setState({ tabs: this.state.tabs.concat([t]), active: t.id, seq: n + 1, reqTab: 'params', resTab: 'body', loading: false, scrollX: 0 });
+    this.focusUrl();
+  }
+  applyCurl(text) {
+    const tab = this.activeTab();
+    const r = parseCurl(text);
+    if (!tab || !r) return false;
+    const before = Object.assign({}, tab);
+    this.patchTab(tab.id, { method: r.method, url: r.url, params: r.params, headers: r.headers, bodyType: r.bodyType, body: r.body, formRows: r.formRows, auth: r.auth, insecure: r.insecure, label: tab.quick ? labelFor(r.url) : tab.label, dirty: true, sent: false, response: null });
+    this.showToast({ text: 'Filled from cURL: ' + curlSummary(r), undo: before, save: tab.quick });
+    this.setState({ reqTab: r.bodyType !== 'none' ? 'body' : 'params', scrollX: 0 });
+    return true;
+  }
+  renderVals() {
+    const s = this.state;
+    const mode = s.themeMode;
+    const dark = mode === 'auto' ? s.sysDark : mode === 'dark';
+    const t = dark ? {
+      bg: '#0C0E11', panel: '#111418', raised: '#181C21', line: '#22272E', lineStrong: '#2E343C', text: '#E6E8EB', muted: '#9AA2AD', faint: '#5D6570',
+      accent: '#8EA6FF', accentInk: '#0C0E11', accentSoft: 'rgba(142,166,255,.14)', varBg: 'rgba(142,166,255,.16)', badBg: 'rgba(248,113,113,.16)', okSoft: 'rgba(74,222,128,.12)',
+      get: '#4ADE80', post: '#FBBF24', put: '#60A5FA', patch: '#C084FC', del: '#F87171', head: '#9AA2AD', opt: '#2DD4BF',
+      jk: '#8EA6FF', js: '#86EFAC', jn: '#FCD34D', jb: '#D8B4FE', sel: 'rgba(142,166,255,.08)', toastBg: '#E6E8EB', toastInk: '#14171B'
+    } : {
+      bg: '#F3F4F6', panel: '#FFFFFF', raised: '#F6F7F9', line: '#E3E6EA', lineStrong: '#CDD2D9', text: '#14171B', muted: '#59616C', faint: '#8A929C',
+      accent: '#3550D8', accentInk: '#FFFFFF', accentSoft: 'rgba(53,80,216,.10)', varBg: 'rgba(53,80,216,.10)', badBg: 'rgba(185,28,28,.10)', okSoft: 'rgba(21,128,61,.10)',
+      get: '#15803D', post: '#B45309', put: '#1D4ED8', patch: '#7E22CE', del: '#B91C1C', head: '#4B5563', opt: '#0F766E',
+      jk: '#3550D8', js: '#15803D', jn: '#B45309', jb: '#7E22CE', sel: 'rgba(53,80,216,.07)', toastBg: '#14171B', toastInk: '#F3F4F6'
+    };
+    const themeVars = Object.keys(t).map((k) => '--' + k + ':' + t[k] + ';').join(' ');
+    const seg = (on) => 'height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; border: 0; border-radius: 6px; background: ' + (on ? 'var(--raised)' : 'transparent') + '; color: ' + (on ? 'var(--text)' : 'var(--muted)') + '; box-shadow: ' + (on ? '0 0 0 1px var(--lineStrong)' : 'none') + ';';
+    const setMode = (m) => () => this.setState({ themeMode: m });
+
+    const mColor = { GET: 'var(--get)', POST: 'var(--post)', PUT: 'var(--put)', PATCH: 'var(--patch)', DELETE: 'var(--del)', HEAD: 'var(--head)', OPTIONS: 'var(--opt)' };
+    const badge = (m) => 'width: 44px; flex-shrink: 0; font-size: 10.5px; font-weight: 500; color: ' + mColor[m] + ';';
+
+    const open = s.open;
+    const toggle = (k) => () => this.setState({ open: Object.assign({}, open, { [k]: !open[k] }) });
+    const rowBase = 'width: 100%; height: 28px; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; text-align: left; ';
+    const folder = (k, label) => ({ isFolder: true, isReq: false, label, pick: toggle(k), chev: 'color: var(--faint); transform: rotate(' + (open[k] ? 90 : 0) + 'deg)', style: rowBase + 'padding: 0 8px; background: transparent;' });
+    const req = (m, label, id) => ({ isFolder: false, isReq: true, method: m, label, methodStyle: badge(m), pick: () => { if (id && s.tabs.find((x) => x.id === id)) this.setState({ active: id }); }, style: rowBase + 'padding: 0 8px 0 30px; background: ' + (id && s.active === id ? 'var(--raised)' : 'transparent') + ';' });
+    const savedIn = (f) => s.saved.filter((x) => x.folder === f).map((x) => s.tabs.find((y) => y.id === x.id)).filter(Boolean).map((y) => req(y.method, y.label, y.id));
+    const tree = [folder('auth', 'Authentication')];
+    if (open.auth) tree.push(req('POST', 'Login', 'login'), req('POST', 'Refresh token'), req('POST', 'Logout'), ...savedIn('auth'));
+    tree.push(folder('users', 'Users'));
+    if (open.users) tree.push(req('GET', 'Get users', 'users'), req('POST', 'Create user'), req('PATCH', 'Update user'), req('DELETE', 'Delete user'), ...savedIn('users'));
+    tree.push(folder('cams', 'Cameras'));
+    if (open.cams) tree.push(req('GET', 'List cameras', 'cams'), req('POST', 'Create camera'), req('PUT', 'Update camera'), ...savedIn('cams'));
+
+    const sc = (c) => 'font-family: JetBrains Mono, monospace; color: ' + (c < 300 ? 'var(--get)' : c < 500 ? 'var(--post)' : 'var(--del)') + ';';
+    const history = [
+      ['GET', '/api/v1/users?page=1', 200, '142 ms', 'now'],
+      ['POST', '/api/v1/auth/login', 200, '388 ms', '4 min'],
+      ['GET', '/api/v1/cameras/cam_8812', 404, '96 ms', '12 min'],
+      ['DELETE', '/api/v1/users/u_2291', 500, '1.2 s', '1 h']
+    ].map(([m, path, st, time, ago]) => ({ method: m, path, status: st, time, ago, methodStyle: badge(m), statusStyle: sc(st) }));
+
+    const tabs = s.tabs.map((x) => {
+      const on = x.id === s.active;
+      return {
+        method: x.method, label: x.label, on, dirty: x.dirty || (x.quick && x.url !== ''),
+        methodStyle: 'font-size: 10.5px; font-weight: 500; color: ' + mColor[x.method] + ';',
+        style: 'flex-shrink: 0; display: flex; align-items: center; border-right: 1px solid var(--line); font-size: 12.5px; background: ' + (on ? 'var(--bg)' : 'transparent') + '; color: ' + (on ? 'var(--text)' : 'var(--muted)') + '; box-shadow: ' + (on ? 'inset 0 2px 0 var(--accent)' : 'none') + ';',
+        pick: () => this.setState({ active: x.id, scrollX: 0, loading: false }),
+        close: () => {
+          const rest = s.tabs.filter((y) => y.id !== x.id);
+          const idx = s.tabs.findIndex((y) => y.id === x.id);
+          const next = x.id === s.active ? (rest[Math.min(idx, rest.length - 1)] || null) : this.activeTab();
+          this.setState({ tabs: rest, active: next ? next.id : null });
+        }
+      };
+    });
+
+    const tab = this.activeTab();
+    const base = {
+      themeVars, tree, history, tabs,
+      themeTitle: mode === 'auto' ? 'Auto: following the system (' + (s.sysDark ? 'dark' : 'light') + ')' : 'Theme: ' + mode,
+      isLight: mode === 'light' ? 'true' : 'false', isDark: mode === 'dark' ? 'true' : 'false', isAuto: mode === 'auto' ? 'true' : 'false',
+      lightStyle: seg(mode === 'light'), darkStyle: seg(mode === 'dark'), autoStyle: seg(mode === 'auto'),
+      setLight: setMode('light'), setDark: setMode('dark'), setAuto: setMode('auto'),
+      newQuick: () => this.newQuick(),
+      onKey: (e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        const k = (e.key || '').toLowerCase();
+        if ((mod || e.altKey) && (e.code === 'KeyN' || k === 'n')) { e.preventDefault(); this.newQuick(); }
+        else if (mod && (e.code === 'KeyK' || k === 'k')) { e.preventDefault(); if (s.palette) this.setState({ palette: false }); else this.openPalette(); }
+        else if (mod && (e.code === 'KeyS' || k === 's')) { e.preventDefault(); this.openSave(); }
+        else if (e.key === 'Escape' && (s.palette || s.saveOpen)) { this.setState({ palette: false, saveOpen: false }); }
+        else if (mod && e.key === 'Enter') { e.preventDefault(); if (this.sendFn) this.sendFn(); }
+      },
+      openPalette: () => this.openPalette(),
+      openSave: () => this.openSave(),
+      closeOverlay: () => this.setState({ palette: false, saveOpen: false }),
+      stop: (e) => e.stopPropagation(),
+      paletteOpen: s.palette, palQ: s.palQ,
+      setPalEl: (el) => { this.palEl = el; },
+      onPalQ: (e) => this.setState({ palQ: e.target.value, palSel: 0 }),
+      onPalPaste: (e) => {
+        const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+        if (/^\s*curl\s/.test(text)) { e.preventDefault(); this.createFromCurl(text); }
+      },
+      onPalKey: (e) => {
+        const runs = this.palRuns || [];
+        if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); this.setState({ palSel: Math.min(s.palSel + 1, runs.length - 1) }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); this.setState({ palSel: Math.max(s.palSel - 1, 0) }); }
+        else if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); const run = runs[s.palSel]; if (run) run(); }
+        else if (e.key === 'Escape') { e.stopPropagation(); this.setState({ palette: false }); }
+      },
+      saveOpen: s.saveOpen, saveName: s.saveName,
+      setSaveEl: (el) => { this.saveEl = el; },
+      onSaveName: (e) => this.setState({ saveName: e.target.value }),
+      onSaveKey: (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.doSave(); }
+        else if (e.key === 'Enter' && e.target && e.target.id === 'saveName') { e.preventDefault(); e.stopPropagation(); this.doSave(); }
+        else if (e.key === 'Escape') { e.stopPropagation(); this.setState({ saveOpen: false }); }
+      },
+      doSave: () => this.doSave(),
+      saveFolders: [['auth', 'Authentication'], ['users', 'Users'], ['cams', 'Cameras']].map(([id, label]) => ({
+        label, pick: () => this.setState({ saveFolder: id }),
+        style: 'height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 6px; text-align: left; background: ' + (s.saveFolder === id ? 'var(--accentSoft)' : 'transparent') + '; color: ' + (s.saveFolder === id ? 'var(--accent)' : 'var(--text)') + ';'
+      })),
+      savePath: 'Glance API / ' + ({ auth: 'Authentication', users: 'Users', cams: 'Cameras' }[s.saveFolder]) + ' / ' + (s.saveName.trim() || 'Untitled'),
+      saveSummary: (() => { const at = this.activeTab(); return at ? at.method + ' ' + (at.url || '(no URL)') : ''; })(),
+      toastSave: !!(s.toast && s.toast.save),
+      noTabs: !tab, hasTab: !!tab,
+      hasToast: !!s.toast, toastText: s.toast ? s.toast.text : '', toastUndo: !!(s.toast && s.toast.undo),
+      undo: () => { const u = s.toast && s.toast.undo; if (u) { this.setState({ tabs: s.tabs.map((x) => (x.id === u.id ? u : x)), toast: null }); } },
+      dismissToast: () => this.setState({ toast: null })
+    };
+    const q = s.palQ.trim().toLowerCase();
+    const entries = [];
+    if (/^curl\s/.test(q)) {
+      const r = parseCurl(s.palQ);
+      entries.push({ header: 'cURL' });
+      entries.push(r
+        ? { label: 'Create request from cURL', hint: r.method + ' ' + r.url + ' \u00b7 ' + curlSummary(r), kbd: '\u21b5', run: () => this.createFromCurl(s.palQ) }
+        : { label: 'Keep typing: a cURL command needs a URL', hint: 'Or paste the whole command', run: () => {} });
+    } else {
+      const match = (txt) => !q || txt.toLowerCase().indexOf(q) >= 0;
+      const cmds = [
+        { label: 'New quick request', kbd: '\u2318N', run: () => { this.setState({ palette: false }); this.newQuick(); } },
+        { label: 'Save current request', kbd: '\u2318S', run: () => this.openSave(), off: !tab },
+        { label: 'Theme: Light', run: () => this.setState({ themeMode: 'light', palette: false }) },
+        { label: 'Theme: Dark', run: () => this.setState({ themeMode: 'dark', palette: false }) },
+        { label: 'Theme: Auto (follow system)', run: () => this.setState({ themeMode: 'auto', palette: false }) },
+        { label: 'Send request', kbd: '\u2318\u21b5', run: () => { this.setState({ palette: false }); if (this.sendFn) this.sendFn(); }, off: !tab }
+      ].filter((c) => !c.off && match(c.label));
+      const reqs = s.tabs.filter((x) => match(x.label + ' ' + x.url)).map((x) => ({ label: x.label, method: x.method, hint: x.url || 'empty URL', run: () => this.setState({ active: x.id, palette: false, scrollX: 0 }) }));
+      if (reqs.length) { entries.push({ header: 'Open requests' }); reqs.forEach((x) => entries.push(x)); }
+      if (cmds.length) { entries.push({ header: 'Commands' }); cmds.forEach((x) => entries.push(x)); }
+    }
+    const runs = [];
+    const palItems = entries.map((en) => {
+      if (en.header) return { isHeader: true, isItem: false, label: en.header };
+      const idx = runs.length;
+      runs.push(en.run);
+      const on = idx === Math.min(s.palSel, Math.max(entries.filter((x) => !x.header).length - 1, 0));
+      return {
+        isHeader: false, isItem: true, label: en.label, hint: en.hint || '', hasHint: !!en.hint, kbd: en.kbd || '', hasKbd: !!en.kbd,
+        method: en.method || '', hasMethod: !!en.method, methodStyle: en.method ? badge(en.method) : '',
+        run: en.run, hover: () => { if (s.palSel !== idx) this.setState({ palSel: idx }); },
+        style: 'width: 100%; min-height: 36px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: 7px; text-align: left; background: ' + (on ? 'var(--accentSoft)' : 'transparent') + ';'
+      };
+    });
+    this.palRuns = runs;
+    base.palItems = palItems;
+    base.palEmpty = runs.length === 0;
+    if (!tab) return base;
+
+    const urlSegs = tab.url.split(/(\{\{[^}]*\}\})/).filter((x) => x !== '').map((text) => {
+      const m = /^\{\{\s*([^}]*?)\s*\}\}$/.exec(text);
+      if (!m) return { text, style: '' };
+      const known = m[1].charAt(0) === '$' || Object.prototype.hasOwnProperty.call(ENV, m[1]);
+      return { text, style: 'border-radius: 4px; color: ' + (known ? 'var(--accent)' : 'var(--del)') + '; background: ' + (known ? 'var(--varBg)' : 'var(--badBg)') + ';' };
+    });
+    const missingNames = [];
+    const resolved = tab.url.replace(/\{\{\s*([^}]*?)\s*\}\}/g, (all, name) => {
+      if (Object.prototype.hasOwnProperty.call(ENV, name)) return ENV[name];
+      if (name.charAt(0) !== '$') missingNames.push('{{' + name + '}}');
+      return all;
+    });
+
+    const pill = (on) => 'height: 37px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; background: transparent; font-size: 12.5px; color: ' + (on ? 'var(--text)' : 'var(--muted)') + '; box-shadow: ' + (on ? 'inset 0 -2px 0 var(--accent)' : 'none') + ';';
+    const onParams = tab.params.filter((p) => p.on).length;
+    const reqTabs = [['params', 'Params', onParams || null], ['headers', 'Headers', tab.headers.length || null], ['body', 'Body', null], ['auth', 'Auth', null], ['settings', 'Settings', null]]
+      .map(([id, label, count]) => ({ label, count, hasCount: count != null, style: pill(s.reqTab === id), pick: () => this.setState({ reqTab: id }) }));
+
+    const params = tab.params.map((p, i) => ({
+      key: p.key, value: p.value, on: p.on,
+      toggle: () => {
+        const ps = tab.params.map((q, j) => (j === i ? Object.assign({}, q, { on: !q.on }) : q));
+        this.patchTab(tab.id, { params: ps, url: buildUrl(splitUrl(tab.url)[0], ps), dirty: true });
+      },
+      boxStyle: 'width: 16px; height: 16px; padding: 0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; border: ' + (p.on ? '0' : '1.5px solid var(--lineStrong)') + '; background: ' + (p.on ? 'var(--accent)' : 'transparent') + '; color: var(--accentInk);',
+      textStyle: 'font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ' + (p.on ? 'var(--text)' : 'var(--faint)') + ';' + (p.on ? '' : ' text-decoration: line-through;')
+    }));
+
+    const BT = [['none', 'None'], ['json', 'JSON'], ['text', 'Text'], ['xml', 'XML'], ['form', 'Form URL-encoded'], ['multipart', 'Multipart']];
+    const chip = (on) => 'padding: 5px 10px; border-radius: 6px; ' + (on ? 'background: var(--accentSoft); color: var(--accent); font-weight: 500;' : 'border: 1px solid var(--line); color: var(--muted);');
+    const bodyTypes = BT.map(([id, label]) => ({ label, style: chip(tab.bodyType === id) }));
+    const bodyIsText = ['json', 'text', 'xml'].indexOf(tab.bodyType) >= 0;
+    const bodyLines = bodyIsText ? tab.body.split('\n').map((text, i) => ({ n: i + 1, text })) : [];
+
+    const AT = [['inherit', 'Inherit'], ['none', 'None'], ['basic', 'Basic'], ['bearer', 'Bearer'], ['apikey', 'API key']];
+    const authTypes = AT.map(([id, label]) => ({ label, style: chip(tab.auth.type === id) }));
+    const mask = (v) => (v ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' + v.slice(-4) : '(empty)');
+    let authTitle = 'No authentication', authDetail = 'Nothing is added to the request';
+    if (tab.auth.type === 'inherit') { authTitle = 'Using Bearer token from collection Glance API'; authDetail = 'Authorization: Bearer {{access_token}}  \u2192  ' + ENV.access_token; }
+    if (tab.auth.type === 'bearer') { authTitle = 'Bearer token'; authDetail = 'Authorization: Bearer ' + mask(tab.auth.token); }
+    if (tab.auth.type === 'basic') { authTitle = 'Basic auth \u00b7 user ' + tab.auth.user; authDetail = 'Password ' + mask(tab.auth.pass); }
+
+    const V = { s: 'color: var(--js); white-space: pre', n: 'color: var(--jn)', b: 'color: var(--jb)', p: 'color: var(--muted)' };
+    let jsonLines = [], resSize = '', resTime = '', resFooter = '', resHeaders = [], canFold = false;
+    if (tab.sent && tab.response === 'users') {
+      canFold = true;
+      const raw = [
+        [0, null, '{', 'p', '\u25be'], [1, 'data', '[', 'p', '\u25be', 'fold'], [2, null, '{', 'p', '\u25be', 'in'],
+        [3, 'id', '"u_1042"', 's', '', 'in'], [3, 'name', '"Priya Nair"', 's', '', 'in'], [3, 'email', '"priya.nair@glance.io"', 's', '', 'in', true],
+        [3, 'role', '"operator"', 's', '', 'in'], [3, 'sites', '2', 'n', '', 'in'], [3, 'active', 'true', 'b', '', 'in'],
+        [2, null, '},', 'p', '', 'in'], [2, null, '{ \u2026 7 keys },', 'p', '\u25b8', 'in'], [1, null, '],', 'p', ''],
+        [1, 'page', '1', 'n', ''], [1, 'limit', '20', 'n', ''], [1, 'total', '48', 'n', ''], [1, 'hasMore', 'true', 'b', ''], [0, null, '}', 'p', '']
+      ];
+      let n = 0;
+      raw.forEach(([depth, key, val, kind, fold, tag, sel]) => {
+        if (s.folded && tag === 'in') return;
+        n += 1;
+        const folded = s.folded && tag === 'fold';
+        jsonLines.push({ n, key, hasKey: key != null, val: folded ? '[ \u2026 20 items ],' : val, fold: folded ? '\u25b8' : fold, indent: '  '.repeat(depth), valStyle: V[kind], rowStyle: 'display: flex; padding-right: 14px;' + (sel ? ' background: var(--sel);' : '') });
+      });
+      resSize = '4.2 KB'; resTime = '142 ms'; resFooter = '$.data[0].email';
+      resHeaders = [['content-type', 'application/json; charset=utf-8'], ['content-length', '4301'], ['cache-control', 'no-store'], ['x-ratelimit-remaining', '4987'], ['x-request-id', '7c1e0b5a-91d4-4c1f'], ['date', 'Thu, 31 Dec 2026 08:07:13 GMT']].map(([k, v]) => ({ k, v }));
+    } else if (tab.sent) {
+      let bodyVal = null;
+      if (tab.bodyType === 'json') { try { bodyVal = JSON.parse(tab.body); } catch (e) { bodyVal = tab.body; } }
+      else if (tab.bodyType === 'form' || tab.bodyType === 'multipart') { bodyVal = {}; tab.formRows.forEach((f) => { bodyVal[f.key] = f.value; }); }
+      else if (tab.bodyType !== 'none') bodyVal = tab.body;
+      const hdrs = {};
+      tab.headers.forEach((h) => { hdrs[h.key] = h.value; });
+      if (tab.auth.type === 'bearer') hdrs.Authorization = 'Bearer ' + mask(tab.auth.token);
+      if (tab.auth.type === 'basic') hdrs.Authorization = 'Basic ' + mask('xxxx');
+      const echo = { method: tab.method, url: resolved, headers: hdrs, body: bodyVal };
+      const lines = toLines(echo);
+      jsonLines = lines.map(([depth, key, val, kind, fold], i) => ({ n: i + 1, key, hasKey: key != null, val, fold: fold || '', indent: '  '.repeat(depth), valStyle: V[kind], rowStyle: 'display: flex; padding-right: 14px;' }));
+      const size = JSON.stringify(echo).length;
+      resSize = size > 1024 ? (size / 1024).toFixed(1) + ' KB' : size + ' B'; resTime = '184 ms'; resFooter = 'Prototype: the server echoes the request';
+      resHeaders = [['content-type', 'application/json; charset=utf-8'], ['content-length', String(size)], ['date', 'Thu, 31 Dec 2026 08:07:13 GMT']].map(([k, v]) => ({ k, v }));
+    }
+
+    const send = () => {
+      if (s.loading) { clearTimeout(this.timer); this.setState({ loading: false }); return; }
+      if (!tab.url) { this.focusUrl(); return; }
+      const id = tab.id;
+      this.setState({ loading: true });
+      this.timer = setTimeout(() => {
+        this.setState({ loading: false, tabs: this.state.tabs.map((x) => (x.id === id ? Object.assign({}, x, { sent: true, response: x.response || 'echo' }) : x)) });
+      }, 900);
+    };
+    this.sendFn = send;
+    const resTabs = [['body', 'Body'], ['headers', 'Headers'], ['cookies', 'Cookies']]
+      .map(([id, label]) => ({ label, style: 'border: 0; border-radius: 5px; padding: 4px 10px; font-size: 12.5px; background: ' + (s.resTab === id ? 'var(--raised)' : 'transparent') + '; color: ' + (s.resTab === id ? 'var(--text)' : 'var(--muted)') + ';', pick: () => this.setState({ resTab: id }) }));
+    const has = tab.sent && !s.loading;
+
+    return Object.assign(base, {
+      method: tab.method, url: tab.url, urlSegs, overlayShift: 'transform: translateX(' + (-s.scrollX) + 'px)',
+      resolved, hasMissing: missingNames.length > 0, missing: missingNames.join(', '),
+      showResolved: tab.url !== '', showHint: tab.url === '',
+      setUrlEl: (el) => { this.urlEl = el; },
+      onScroll: (e) => this.setState({ scrollX: e.target.scrollLeft }),
+      onUrl: (e) => {
+        const v = e.target.value;
+        if (/^\s*curl\s/.test(v) && v.length - tab.url.length > 10 && this.applyCurl(v)) return;
+        const disabled = tab.params.filter((p) => !p.on);
+        this.patchTab(tab.id, { url: v, params: parseQuery(splitUrl(v)[1]).concat(disabled), dirty: true, label: tab.quick && v ? labelFor(v) : tab.label });
+        this.setState({ scrollX: e.target.scrollLeft });
+      },
+      onPaste: (e) => {
+        const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+        if (/^\s*curl\s/.test(text)) { e.preventDefault(); this.applyCurl(text); }
+      },
+      trySample: () => this.applyCurl(SAMPLE),
+      cycleMethod: () => this.patchTab(tab.id, { method: METHODS[(METHODS.indexOf(tab.method) + 1) % METHODS.length], dirty: true }),
+      methodBtnStyle: 'display: flex; align-items: center; gap: 6px; padding: 0 12px; min-width: 96px; flex-shrink: 0; border: 0; border-right: 1px solid var(--line); background: transparent; font-size: 12.5px; font-weight: 600; color: ' + mColor[tab.method] + ';',
+      loading: s.loading, notLoading: !s.loading, send,
+      sendStyle: 'height: 38px; min-width: 104px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 8px; font-weight: 600; background: ' + (s.loading ? 'var(--raised)' : 'var(--accent)') + '; color: ' + (s.loading ? 'var(--text)' : 'var(--accentInk)') + ';',
+      reqTabs, params, headers: tab.headers, noHeaders: tab.headers.length === 0, showInherited: !tab.quick,
+      bodyTypes, bodyIsText, bodyLines, bodyIsForm: tab.bodyType === 'form' || tab.bodyType === 'multipart', formRows: tab.formRows, bodyIsNone: tab.bodyType === 'none',
+      authTypes, authTitle, authDetail, tlsLabel: tab.insecure ? 'off (from cURL -k)' : 'on',
+      tabParams: s.reqTab === 'params', tabHeaders: s.reqTab === 'headers', tabBody: s.reqTab === 'body', tabAuth: s.reqTab === 'auth', tabSettings: s.reqTab === 'settings',
+      hasResponse: has, noResponse: !tab.sent && !s.loading, resTabs, resSize, resTime, resFooter, resHeaders,
+      showBody: has && s.resTab === 'body', showHeaders: has && s.resTab === 'headers', showCookies: has && s.resTab === 'cookies',
+      hasCookie: tab.response === 'users', noCookie: tab.response !== 'users',
+      jsonLines, canFold,
+      toggleFold: () => this.setState({ folded: !s.folded }), foldLabel: s.folded ? 'Expand all' : 'Collapse all'
+    });
+  }
+}
+</script>
+</body>
+</html>
