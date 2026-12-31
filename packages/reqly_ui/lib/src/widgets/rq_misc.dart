@@ -320,15 +320,8 @@ class RqDialog extends StatelessWidget {
               Divider(height: 1, color: c.line),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: RqSpace.xxl, vertical: RqSpace.l),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < actions.length; i++) ...[
-                      if (i > 0) const SizedBox(width: RqSpace.m),
-                      actions[i],
-                    ],
-                  ],
-                ),
+                // Wraps onto a second line rather than overflowing a narrow dialog.
+                child: Wrap(alignment: WrapAlignment.end, spacing: RqSpace.m, runSpacing: RqSpace.s, children: actions),
               ),
             ],
           ],

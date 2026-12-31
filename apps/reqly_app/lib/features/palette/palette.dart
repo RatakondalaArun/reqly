@@ -10,6 +10,8 @@ import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../environments/environment_actions.dart';
+import '../import_export/export_dialog.dart';
+import '../import_export/import_dialog.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../sidebar/project_switcher.dart';
@@ -142,6 +144,33 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       section: 'Environments',
       keywords: 'env variables create',
       onSelect: () => EnvironmentActions.create(context, ref, activate: true),
+    ),
+    RqPaletteItem(
+      id: 'import',
+      label: 'Import…',
+      icon: Icons.download_outlined,
+      shortcut: '⌘O',
+      section: 'Actions',
+      keywords: 'postman openapi swagger curl file collection environment reqly',
+      onSelect: () => showImportDialog(context),
+    ),
+    RqPaletteItem(
+      id: 'export-project',
+      label: 'Export project…',
+      icon: Icons.upload_outlined,
+      section: 'Actions',
+      keywords: 'postman reqly backup share',
+      onSelect: () {
+        final id = ref.read(projectIdProvider);
+        final name =
+            (ref.read(projectsProvider).value ?? const <ProjectSummary>[])
+                .where((p) => p.project.id == id)
+                .firstOrNull
+                ?.project
+                .name ??
+            'Project';
+        showExportDialog(context, ProjectExport(id, name));
+      },
     ),
     RqPaletteItem(
       id: 'env-manage',

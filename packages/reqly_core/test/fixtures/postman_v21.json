@@ -1,0 +1,105 @@
+{
+  "info": {
+    "_postman_id": "11111111-2222-3333-4444-555555555555",
+    "name": "Acme API",
+    "description": "Acme public API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }] },
+  "variable": [
+    { "key": "base_url", "value": "https://api.acme.dev" },
+    { "key": "access_token", "value": "tok-secret-1234", "type": "secret" },
+    { "key": "old", "value": "x", "disabled": true }
+  ],
+  "event": [{ "listen": "prerequest", "script": { "exec": ["console.log('collection')"] } }],
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List users",
+          "event": [
+            { "listen": "test", "script": { "exec": ["pm.test(\"ok\", () => pm.response.to.have.status(200));"] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Trace", "value": "{{$randomUUID}}", "disabled": true }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users?page=1&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["users"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" },
+                { "key": "debug", "value": "true", "disabled": true }
+              ]
+            }
+          },
+          "response": [{ "name": "OK example" }]
+        },
+        {
+          "name": "Get user",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/users/:id",
+              "host": ["{{base_url}}"],
+              "path": ["users", ":id"],
+              "variable": [{ "key": "id", "value": "42" }]
+            }
+          }
+        },
+        {
+          "name": "Admin",
+          "auth": { "type": "apikey", "apikey": [{ "key": "key", "value": "X-Admin" }, { "key": "value", "value": "{{admin}}" }, { "key": "in", "value": "header" }] },
+          "item": [
+            {
+              "name": "Create user",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\"name\": \"Ada\", \"at\": \"{{$timestamp}}\", \"x\": \"{{$randomCity}}\"}", "options": { "raw": { "language": "json" } } },
+                "url": "{{base_url}}/users"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Upload",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "oauth2", "oauth2": [] },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "title", "value": "Report", "type": "text" },
+            { "key": "file", "type": "file", "src": "/tmp/report.pdf" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/upload" }
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "body": { "mode": "urlencoded", "urlencoded": [{ "key": "user", "value": "ada" }, { "key": "pw", "value": "{{pw}}" }] },
+        "url": { "raw": "{{base_url}}/login" }
+      }
+    },
+    {
+      "name": "Search",
+      "request": {
+        "method": "POST",
+        "body": { "mode": "graphql", "graphql": { "query": "{ users { id } }", "variables": "" } },
+        "url": { "raw": "{{base_url}}/graphql" }
+      }
+    }
+  ]
+}

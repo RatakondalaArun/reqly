@@ -1,0 +1,11 @@
+{
+  "id": "e1",
+  "name": "Staging",
+  "values": [
+    { "key": "base_url", "value": "https://staging.acme.dev", "type": "default", "enabled": true },
+    { "key": "token", "value": "stg-secret-9999", "type": "secret", "enabled": true },
+    { "key": "pw", "value": "hunter2", "type": "secret", "enabled": true },
+    { "key": "trace", "value": "1", "enabled": false }
+  ],
+  "_postman_variable_scope": "environment"
+}

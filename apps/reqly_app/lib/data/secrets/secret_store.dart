@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -101,6 +102,12 @@ class SecretStore extends ChangeNotifier {
   }
 
   final SecretBackend _backend;
+
+  /// Listeners are told in the zone the store was made in. Writes often
+  /// happen inside a database transaction, whose zone dies when it commits;
+  /// work a listener schedules from there (provider rebuilds that read the
+  /// database) would then fail.
+  final Zone _zone = Zone.current;
   Map<String, String> _cache = {};
   bool _available = true;
   bool _loaded = false;
@@ -129,8 +136,10 @@ class SecretStore extends ChangeNotifier {
       // The platform error text has no secret values in it.
       _error = e is SecretStoreUnavailable ? e.reason : e.runtimeType.toString();
     }
-    notifyListeners();
+    _notify();
   }
+
+  void _notify() => identical(Zone.current, _zone) ? notifyListeners() : _zone.run(notifyListeners);
 
   String? peek(String key) => _cache[key];
 
@@ -145,13 +154,13 @@ class SecretStore extends ChangeNotifier {
       throw SecretStoreUnavailable(e.runtimeType.toString());
     }
     _cache[key] = value;
-    notifyListeners();
+    _notify();
   }
 
   Future<void> delete(String key) async {
     if (!ready || !_cache.containsKey(key)) return;
     _cache.remove(key);
-    notifyListeners();
+    _notify();
     try {
       await _backend.delete(key);
     } on Object {

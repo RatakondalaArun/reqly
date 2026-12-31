@@ -385,4 +385,26 @@ void main() {
     await tester.pumpWidget(_app(const RqVariableCard(name: 'nope')));
     expect(find.text('Not defined in any scope.'), findsOneWidget);
   });
+
+  testWidgets('compat report and file zone', (tester) async {
+    var chose = 0;
+    await tester.pumpWidget(
+      _app(
+        Column(
+          children: [
+            const RqCompatReport(
+              rows: [
+                RqReportRow(RqReportTone.ok, '24 requests', note: 'imported'),
+                RqReportRow(RqReportTone.bad, 'OAuth 2.0 on 1 request', note: 'unsupported, set to No auth'),
+              ],
+            ),
+            RqFileDropZone(onChoose: () => chose++, onPaste: () {}, detail: 'up to 20 MB'),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('unsupported, set to No auth'), findsOneWidget);
+    await tester.tap(find.text('Choose a file…'));
+    expect(chose, 1);
+  });
 }

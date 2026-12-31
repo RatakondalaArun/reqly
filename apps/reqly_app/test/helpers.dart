@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/repositories.dart';
@@ -51,6 +52,7 @@ Future<ProviderContainer> testContainer(
   FakeExecutor executor, {
   List<StoredTab> restored = const [],
   SecretStore? secrets,
+  List<Override> overrides = const [],
 }) async {
   final projectId = await WorkspaceRepository(db).ensureDefaultProject();
   return ProviderContainer(
@@ -60,6 +62,7 @@ Future<ProviderContainer> testContainer(
       executorProvider.overrideWithValue(executor),
       tabsProvider.overrideWith(() => TabsController(restored)),
       if (secrets != null) secretStoreProvider.overrideWithValue(secrets),
+      ...overrides,
     ],
   );
 }

@@ -21,9 +21,11 @@ and send it. You can save it into a folder later.
 - History of every send; saved requests in folders; tabs restored at launch
 - Light, Dark and Auto (follow the system) themes
 - Copy a request as `curl`
+- Import Postman collections (v2.0, v2.1) and environments, OpenAPI 3.0 / 3.1 (JSON or YAML) and Reqly files,
+  with a compatibility report before anything is saved
+- Export folders, projects and environments as Reqly or Postman files, with secret values left out unless you ask
 
-Postman and OpenAPI import, and the collection runner are planned. See
-[docs/PROGRESS.md](docs/PROGRESS.md).
+The collection runner and code generation are planned. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Keyboard
 
@@ -37,6 +39,7 @@ Postman and OpenAPI import, and the collection runner are planned. See
 | ⌘L / Ctrl+L | Focus URL |
 | ⌘E / Ctrl+E | Switch environment |
 | ⇧⌘E / Ctrl+Shift+E | Manage environments |
+| ⌘O / Ctrl+O | Import |
 | Esc | Cancel a running request |
 
 ## Build
@@ -57,14 +60,17 @@ Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make chec
 | Path | What |
 | --- | --- |
 | `apps/reqly_app` | The desktop app (Riverpod, GoRouter, Drift) |
-| `packages/reqly_core` | Pure Dart engine: models, variables, HTTP, cURL import/export |
+| `packages/reqly_core` | Pure Dart engine: models, variables, HTTP, cURL, Postman, OpenAPI and Reqly import/export |
 | `packages/reqly_ui` | Design system: tokens, theme, widgets. Run `example/` for a gallery. |
 | `design/` | Approved UI prototype and design tokens |
 | `docs/` | Plan, architecture, progress |
 
 ## Security
 
-- Nothing imported is ever run or sent automatically.
+- Nothing imported is ever run or sent automatically. Postman scripts are kept as text and never executed.
+- Imported files are limited to 20 MB, 10,000 requests and 32 levels of nesting; OpenAPI remote `$ref`s are
+  never fetched.
+- Exports leave secret values out unless you turn them on and confirm.
 - TLS verification is on unless you turn it off for a request, and the app then shows a warning.
 - Credentials are not forwarded on redirects to another host.
 - History keeps `{{variables}}`, not their values.

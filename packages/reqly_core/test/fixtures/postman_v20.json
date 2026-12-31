@@ -1,0 +1,16 @@
+{
+  "info": { "name": "Legacy", "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json" },
+  "item": [
+    {
+      "name": "Ping",
+      "request": {
+        "url": "https://legacy.dev/ping?x=1",
+        "method": "GET",
+        "auth": { "type": "basic", "basic": { "username": "ada", "password": "{{pw}}" } },
+        "header": [{ "key": "A", "value": "1" }],
+        "description": { "content": "Checks the service" }
+      }
+    },
+    { "name": "Plain", "request": "https://legacy.dev/plain" }
+  ]
+}

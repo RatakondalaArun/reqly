@@ -188,10 +188,17 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                 ),
               ),
               RequestSection.settings => _scroll(
-                _SettingsEditor(
-                  settings: spec.settings,
-                  defaults: ref.watch(defaultSettingsProvider),
-                  onChanged: (v) => update((s) => s.copyWith(settings: v)),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SettingsEditor(
+                      settings: spec.settings,
+                      defaults: ref.watch(defaultSettingsProvider),
+                      onChanged: (v) => update((s) => s.copyWith(settings: v)),
+                    ),
+                    if (spec.extras[postmanEventsKey] case final List<Object?> events when events.isNotEmpty)
+                      ImportedScripts(events: events),
+                  ],
                 ),
               ),
             },
@@ -825,6 +832,63 @@ class _InheritedAuthNote extends ConsumerWidget {
               variant: RqButtonVariant.ghost,
               onPressed: () => showFolderSettings(context, ref, target),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Postman scripts that came with an imported request. Shown as read-only
+/// text; Reqly never runs them.
+class ImportedScripts extends StatelessWidget {
+  const ImportedScripts({super.key, required this.events});
+
+  final List<Object?> events;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final scripts = [
+      for (final e in events)
+        if (e is Map)
+          (
+            e['listen'] == 'prerequest' ? 'Pre-request' : (e['listen'] == 'test' ? 'Tests' : '${e['listen']}'),
+            postmanScriptText(e),
+          ),
+    ].where((s) => s.$2.trim().isNotEmpty).toList();
+    if (scripts.isEmpty) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: RqSpace.l),
+          Row(
+            children: [
+              Text('Imported scripts', style: t.bodyStrong),
+              const SizedBox(width: RqSpace.s),
+              RqTag('not run', color: c.warning),
+            ],
+          ),
+          Text(
+            'From Postman. Reqly keeps them for reference and never runs them. They are exported again to Postman.',
+            style: t.caption,
+          ),
+          for (final (label, code) in scripts) ...[
+            const SizedBox(height: RqSpace.m),
+            Text(label, style: t.caption.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: RqSpace.xs),
+            Container(
+              padding: const EdgeInsets.all(RqSpace.m),
+              decoration: BoxDecoration(
+                color: c.raised,
+                borderRadius: RqRadius.mAll,
+                border: Border.all(color: c.line),
+              ),
+              child: SelectableText(code, style: t.code),
+            ),
+          ],
         ],
       ),
     );

@@ -1,0 +1,18 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Tiny" },
+  "paths": {
+    "/items": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": ["object", "null"], "properties": { "n": { "type": ["integer", "null"] } } },
+              "examples": { "one": { "value": { "n": 5 } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../import_export/export_dialog.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../workspace/workspace_actions.dart';
 import 'project_switcher.dart';
@@ -254,6 +255,11 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
           if (id != null) setState(() => _collapsed.remove(node.collection.id));
         }, icon: Icons.create_new_folder_outlined),
         RqMenuItem('Folder settings…', () => showFolderSettings(context, ref, node.collection), icon: Icons.tune),
+        RqMenuItem(
+          'Export…',
+          () => showExportDialog(context, FolderExport(project, node.collection.id, node.collection.name)),
+          icon: Icons.upload_outlined,
+        ),
         const RqMenuDivider(),
         RqMenuItem('Rename', () => setState(() => _editing = e.key), shortcut: 'F2', icon: Icons.edit_outlined),
         RqMenuItem(

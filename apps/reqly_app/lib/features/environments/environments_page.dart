@@ -10,6 +10,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 import '../../data/repositories/environment_repository.dart';
 import '../../data/secrets/secret_store.dart';
 import '../../state/providers.dart';
+import '../import_export/export_dialog.dart';
 import '../shell/app_title_bar.dart';
 import '../variables/variables_editor.dart';
 import '../workspace/prompt.dart';
@@ -329,6 +330,16 @@ class _ScopeEditorState extends ConsumerState<_ScopeEditor> {
                 onPressed: () async {
                   await _save();
                   widget.onDuplicated(await _repo.duplicateEnvironment(env.environment.id));
+                },
+              ),
+              RqIconButton(
+                icon: Icons.upload_outlined,
+                tooltip: 'Export…',
+                onPressed: () async {
+                  await _save();
+                  if (context.mounted) {
+                    await showExportDialog(context, EnvironmentExport(env.environment.id, env.environment.name));
+                  }
                 },
               ),
               RqIconButton(icon: Icons.delete_outline, tooltip: 'Delete', onPressed: () => _delete(env)),

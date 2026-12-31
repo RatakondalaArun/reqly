@@ -7,6 +7,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../import_export/import_dialog.dart';
 import '../response/response_view.dart';
 import 'collections_view.dart';
 
@@ -51,6 +52,23 @@ class Sidebar extends ConsumerWidget {
               SidebarView.collections => const CollectionsView(),
               SidebarView.history => const _HistoryView(),
             },
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: RqSpace.xs),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: c.line)),
+            ),
+            child: Row(
+              children: [
+                RqButton(
+                  label: 'Import',
+                  icon: Icons.download_outlined,
+                  variant: RqButtonVariant.ghost,
+                  size: RqButtonSize.compact,
+                  onPressed: () => showImportDialog(context),
+                ),
+              ],
+            ),
           ),
         ],
       ),

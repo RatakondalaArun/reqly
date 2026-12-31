@@ -5,6 +5,7 @@ import 'package:reqly_core/reqly_core.dart';
 import '../data/db/database.dart';
 import '../data/repositories/environment_repository.dart';
 import '../data/repositories/repositories.dart';
+import '../data/repositories/transfer_repository.dart';
 import '../data/secrets/secret_store.dart';
 
 /// Overridden in `main` with the opened database.
@@ -68,6 +69,14 @@ final projectRepositoryProvider = Provider(
 );
 final environmentRepositoryProvider = Provider(
   (ref) => EnvironmentRepository(ref.watch(databaseProvider), ref.watch(secretStoreProvider)),
+);
+final transferRepositoryProvider = Provider(
+  (ref) => TransferRepository(
+    ref.watch(databaseProvider),
+    ref.watch(projectRepositoryProvider),
+    ref.watch(workspaceRepositoryProvider),
+    ref.watch(environmentRepositoryProvider),
+  ),
 );
 
 final projectsProvider = StreamProvider<List<ProjectSummary>>((ref) => ref.watch(projectRepositoryProvider).watchAll());

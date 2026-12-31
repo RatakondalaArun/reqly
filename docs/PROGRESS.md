@@ -75,16 +75,41 @@ as noted.
 - [ ] Not yet checked by hand: the new screens were verified by widget tests and the app was launched on a
   migrated v2 database, but menus, dialogs, autocomplete and hover were not clicked through.
 
+## Phase 5: Import and export
+
+- [x] One Import dialog (⌘O, sidebar footer, project menu, palette) with cURL and File tabs; paste a file's text
+  instead of choosing one
+- [x] Format detected from content: Postman Collection v2.0 / v2.1, Postman environment, OpenAPI 3.0 / 3.1 (JSON
+  or YAML), Reqly `.reqly.json`; Swagger 2.0 refused with a clear message
+- [x] Preview with a compatibility report before anything is written; import in one transaction into the current
+  project, another project or a new one; names that exist get " (2)"; toast with "Show report"
+- [x] Postman: nested folders, URL objects and strings, disabled params and headers, path variables, every body
+  mode (GraphQL as JSON), Basic / Bearer / API key auth on collection, folder and request, collection variables
+  (secret type kept), dynamic variables mapped; unsupported auth becomes No auth and is reported
+- [x] Postman request scripts kept read-only under "Imported scripts (not run)" in the Settings tab and exported
+  again; never run
+- [x] OpenAPI: folders by tag or by path, one environment per server (server variables filled in), `base_url`,
+  security mapped to auth with empty secret variables, parameters, example bodies from schemas, local `$ref` with a
+  cycle guard; remote `$ref` reported and never fetched
+- [x] cURL tab: parsed preview; a password in a JSON body is offered as a secret variable `{{login_password}}`
+- [x] Export dialog from folder menu, project menu and Environments screen: Reqly, Postman Collection v2.1,
+  Postman environment; secret values off by default, turning them on asks first; system Save dialog
+- [x] Limits: 20 MB, 10,000 requests, 32 levels; errors name where (`item[3].request.url`); parsing in an isolate
+- [x] Imported secrets go to the keychain only (tested: no secret value in any table); a keychain failure rolls
+  the whole import back
+- [ ] Not yet checked by hand: the macOS Open and Save dialogs. The build carries the
+  `files.user-selected.read-write` entitlement; the flows are covered by widget tests with a fake file picker.
+
 ## Later phases
 
-See `PLAN.md`. Phase 5 (import and export) is next; environment import and export belong there.
+See `PLAN.md`. Phase 6 (productivity) is next.
 
 ## Last checks
 
 | Check | Result |
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
-| `reqly_core` tests | 54 passed |
-| `reqly_ui` tests | 19 passed |
-| `reqly_app` tests | 51 passed (unit, Drift, migrations, secrets, widget flows) |
+| `reqly_core` tests | 75 passed |
+| `reqly_ui` tests | 20 passed |
+| `reqly_app` tests | 62 passed (unit, Drift, migrations, secrets, import/export, widget flows) |
 | `flutter build macos --release` | Built `Reqly.app` (52 MB); launches, creates `reqly.sqlite` in the sandbox container |

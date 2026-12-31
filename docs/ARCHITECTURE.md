@@ -35,6 +35,19 @@ cURL import and export live in `src/import_export/curl/`:
 - The importer maps flags to the spec and reports what it skipped as `CompatIssue`s.
 - The exporter writes POSIX-quoted, multi-line commands.
 
+Collection import and export live next to it:
+
+| Files | Notes |
+| --- | --- |
+| `bundle.dart` | `Bundle`: folders, requests, environments, globals and the `CompatIssue` report. Core types only. `ImportLimits` (20 MB, 10,000 requests, depth 32). |
+| `detect.dart` | `importText(text)` detects the format from content and parses; JSON or YAML (`yaml` package). |
+| `postman/` | Collection v2.0/v2.1 and environment importers and exporters. Request scripts are kept in `RequestSpec.extras['postmanEvents']` and never run. |
+| `openapi/openapi_importer.dart` | OpenAPI 3.x: folders by tag or path, servers become environments, local `$ref` with a cycle guard, no remote fetch. |
+| `reqly/reqly_format.dart` | `.reqly.json` v1, lossless; new ids on import. |
+| `curl/secret_fields.dart` | Finds a credential in a pasted JSON body and moves it to a secret variable. |
+
+Every exporter leaves secret values out unless `includeSecrets` is set. Fixtures are in `test/fixtures/`.
+
 Tests in `test/` run the real executor against an in-process `HttpServer`, so they need no network.
 
 ## reqly_ui
@@ -55,12 +68,14 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
 ```
 lib/
   main.dart            opens the DB, loads theme, active project and environment, secrets, then tabs
-  platform/            macOS title bar (window_manager): hidden native bar, full-screen inset
+  platform/            macOS title bar (window_manager): hidden native bar, full-screen inset; Open/Save dialogs
+                       (file_selector) behind `FileAccess`
   app.dart             MaterialApp.router; routes are screens (/, /environments, /settings); tabs are state
   data/db/             Drift schema v3 (9 tables, v1→v2→v3 migrations), generated database.g.dart
   data/secrets/        SecretStore (in-memory cache, change notifier) over the keychain or memory
   data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
-                       Environment (environments, variables of every scope, folder auth)
+                       Environment (environments, variables of every scope, folder auth), Transfer (import a
+                       Bundle in one transaction; build bundles for export)
   state/               Riverpod providers (active project and environment, variable chain, tag filter); TabsController (tabs, edits, send,
                        history; detach/reattach/sync when saved requests change outside their tab)
   features/
@@ -73,6 +88,7 @@ lib/
     sidebar/           project switcher and manage dialog; collections tree (menus, inline rename, drag and
                        drop, ⌥↑/⌥↓, tag filter); history list
     workspace/         actions shared by tree, menus and palette; folder picker; Move dialog
+    import_export/     Import dialog (cURL and File tabs, preview, report, target project), Export dialog
     palette/           command palette commands; cURL paste creates a request
     settings/          theme and request defaults
 ```
@@ -136,7 +152,10 @@ SQLite via Drift. Foreign keys are on, and folders cascade on delete.
 
 These rules are already in place:
 
-- Nothing imported is executed. A cURL paste only fills fields; it never sends.
+- Nothing imported is executed. A cURL paste only fills fields; it never sends. Postman scripts are stored as text
+  and shown read-only.
+- Imports are parsed in an isolate and limited by size, request count and depth. Remote `$ref`s are not fetched.
+- Exports leave secret values out by default; including them asks for confirmation.
 - TLS verification is on by default. Turning it off, per request, shows a warning banner on that request.
 - Redirects to another origin drop credentials.
 - History never stores environment secrets, because they are not in the spec.

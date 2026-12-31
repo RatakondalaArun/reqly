@@ -1,0 +1,110 @@
+openapi: 3.0.3
+info:
+  title: Pet Store
+  description: Pets for everyone
+  version: 1.0.0
+servers:
+  - url: https://{region}.petstore.dev/v1
+    description: Production
+    variables:
+      region:
+        default: eu
+  - url: https://staging.petstore.dev/v1/
+tags:
+  - name: pets
+  - name: store
+security:
+  - bearerAuth: []
+paths:
+  /pets:
+    get:
+      tags: [pets]
+      summary: List pets
+      operationId: listPets
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, example: 10 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: session
+          in: cookie
+          schema: { type: string, default: abc }
+    post:
+      tags: [pets]
+      summary: Create pet
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pet'
+  /pets/{petId}:
+    parameters:
+      - name: petId
+        in: path
+        required: true
+        schema: { type: integer, example: 7 }
+    get:
+      tags: [pets]
+      operationId: showPet
+    delete:
+      tags: [pets]
+      summary: Delete pet
+      security: []
+  /store/upload:
+    post:
+      tags: [store]
+      summary: Upload photo
+      security:
+        - oauth: [write]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                caption: { type: string, example: Cute }
+                photo: { type: string, format: binary }
+  /health:
+    get:
+      summary: Health
+      security:
+        - apiKey: []
+  /remote:
+    get:
+      summary: Remote
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: 'https://example.com/schemas/remote.json'
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+    apiKey: { type: apiKey, in: header, name: X-API-Key }
+    oauth: { type: oauth2, flows: {} }
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        id: { type: integer, readOnly: true }
+        name: { type: string, example: Rex }
+        tags:
+          type: array
+          items: { type: string }
+        owner:
+          $ref: '#/components/schemas/Owner'
+    Owner:
+      type: object
+      properties:
+        name: { type: string }
+        pets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pet'

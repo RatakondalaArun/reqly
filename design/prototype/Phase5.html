@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly · Phase 5 screens</title>
+<style>
+  :root {
+    --bg:#F3F4F6; --panel:#FFFFFF; --raised:#F6F7F9; --line:#E3E6EA; --lineStrong:#CDD2D9;
+    --text:#14171B; --muted:#59616C; --faint:#8A929C; --accent:#3550D8; --accentSoft:rgba(53,80,216,.10);
+    --get:#15803D; --post:#B45309; --put:#1D4ED8; --del:#B91C1C; --danger:#B91C1C;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace; --ui:Inter,-apple-system,system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:#E9EBEF; font:13px/1.45 var(--ui); color:var(--text); }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { color:var(--muted); margin:0 0 28px; max-width:820px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:28px; align-items:start; }
+  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+           box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06); }
+  .frame.wide { grid-column:1/-1; }
+  .cap { padding:12px 16px; border-top:1px solid var(--line); background:var(--raised); }
+  .cap b { display:block; font-size:13px; }
+  .cap span { color:var(--muted); font-size:12px; }
+  .sidebar { background:var(--bg); width:100%; min-height:420px; padding:10px; position:relative; }
+  .seg { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:2px; margin-bottom:10px; }
+  .seg div { flex:1; text-align:center; padding:4px; border-radius:6px; color:var(--muted); }
+  .seg .on { background:var(--bg); color:var(--text); font-weight:500; box-shadow:0 0 0 1px var(--line) inset; }
+  .phead { display:flex; align-items:center; gap:6px; padding:4px 4px 8px; }
+  .switch { display:flex; align-items:center; gap:6px; padding:3px 8px; border-radius:6px; font-weight:600; flex:1; min-width:0; }
+  .switch:hover, .switch.open { background:var(--panel); box-shadow:0 0 0 1px var(--line) inset; }
+  .switch .dot { width:16px; height:16px; border-radius:4px; background:var(--accent); color:#fff; font-size:10px;
+                 display:grid; place-items:center; flex:none; }
+  .ib { width:24px; height:24px; border-radius:6px; display:grid; place-items:center; color:var(--muted); flex:none; }
+  .ib.on { background:var(--accentSoft); color:var(--accent); }
+  .row { display:flex; align-items:center; gap:6px; height:28px; padding:0 6px; border-radius:6px; position:relative; white-space:nowrap; }
+  .row:hover { background:rgba(0,0,0,.035); }
+  .row.sel { background:var(--accentSoft); }
+  .row .chev { width:12px; color:var(--faint); font-size:10px; }
+  .row .ico { color:var(--muted); }
+  .row .name { overflow:hidden; text-overflow:ellipsis; }
+  .m { font:600 10.5px var(--mono); width:34px; flex:none; }
+  .GET { color:var(--get); } .POST { color:var(--post); } .PUT { color:var(--put); } .DELETE { color:var(--del); }
+  .tag { font-size:10.5px; line-height:16px; padding:0 6px; border-radius:8px; background:var(--raised);
+         border:1px solid var(--line); color:var(--muted); flex:none; }
+  .tag.c1 { background:#EEF2FF; border-color:#D9E0FF; color:#3550D8; }
+  .tag.c2 { background:#ECFDF3; border-color:#CBEFD9; color:#15803D; }
+  .tag.c3 { background:#FFF7ED; border-color:#FBE3C6; color:#B45309; }
+  .tag .x { margin-left:4px; color:inherit; opacity:.6; }
+  .menu { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px;
+          box-shadow:0 8px 28px rgba(0,0,0,.14); min-width:210px; z-index:3; }
+  .mi { display:flex; align-items:center; gap:8px; height:28px; padding:0 8px; border-radius:5px; }
+  .mi:hover, .mi.hl { background:var(--accentSoft); }
+  .mi .k { margin-left:auto; color:var(--faint); font-size:11px; }
+  .mi.danger { color:var(--danger); }
+  .sep { height:1px; background:var(--line); margin:4px 2px; }
+  .mlabel { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); padding:6px 8px 2px; text-transform:uppercase; }
+  .rename { flex:1; height:22px; border:1px solid var(--accent); border-radius:4px; background:var(--panel);
+            font:13px var(--ui); padding:0 6px; box-shadow:0 0 0 3px var(--accentSoft); }
+  .dropline { position:absolute; left:28px; right:6px; height:2px; background:var(--accent); border-radius:1px; }
+  .dropline::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border:2px solid var(--accent);
+                      border-radius:50%; background:var(--panel); box-sizing:border-box; }
+  .row.drop { background:var(--accentSoft); box-shadow:0 0 0 1.5px var(--accent) inset; }
+  .ghost { position:absolute; display:flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px;
+           background:var(--panel); border:1px solid var(--lineStrong); box-shadow:0 10px 24px rgba(0,0,0,.16);
+           transform:rotate(-1.5deg); opacity:.95; z-index:4; }
+  .row.lifted { opacity:.35; }
+  .toast { position:absolute; left:10px; right:10px; bottom:10px; background:#14171B; color:#fff; border-radius:8px;
+           padding:8px 10px; display:flex; align-items:center; gap:8px; font-size:12.5px; }
+  .toast a { margin-left:auto; color:#A9B8FF; font-weight:600; }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; padding:0 4px 8px; align-items:center; }
+  .filters .clear { color:var(--accent); font-size:12px; margin-left:auto; }
+  /* dialog */
+  .scrim { background:rgba(20,23,27,.28); padding:36px 28px; min-height:420px; }
+  .dialog { background:var(--panel); border-radius:12px; box-shadow:0 16px 48px rgba(0,0,0,.2); max-width:460px; margin:auto; }
+  .dialog h3 { margin:0; font-size:15px; padding:16px 18px 6px; }
+  .dialog .sub { color:var(--muted); padding:0 18px 12px; font-size:12.5px; }
+  .plist { border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .prow { display:flex; align-items:center; gap:10px; white-space:nowrap; padding:9px 18px; border-bottom:1px solid var(--line); }
+  .prow:last-child { border-bottom:0; }
+  .prow .cnt { color:var(--faint); font-size:12px; margin-left:auto; }
+  .prow .act { color:var(--muted); font-size:12px; }
+  .prow input { flex:1; height:26px; border:1px solid var(--accent); border-radius:6px; padding:0 8px; font:13px var(--ui);
+                box-shadow:0 0 0 3px var(--accentSoft); }
+  .confirm { margin:12px 18px; padding:10px 12px; border:1px solid #F3C7C7; background:#FEF2F2; border-radius:8px; font-size:12.5px; }
+  .confirm .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .btn { height:28px; padding:0 12px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font:500 12.5px var(--ui); display:inline-flex; align-items:center; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.dng { background:var(--danger); border-color:var(--danger); color:#fff; }
+  .foot { display:flex; gap:8px; padding:12px 18px; }
+  .foot .btn:first-child { margin-right:auto; }
+  /* editor strip */
+  .editor { padding:14px; background:var(--panel); min-height:220px; position:relative; }
+  .urlbar { display:flex; align-items:center; height:38px; border:1px solid var(--line); border-radius:8px; background:var(--raised); }
+  .urlbar .m { width:auto; padding:0 12px; border-right:1px solid var(--line); height:100%; display:flex; align-items:center; }
+  .urlbar .u { font:12.5px var(--mono); padding:0 12px; color:var(--text); white-space:nowrap; overflow:hidden; }
+  .tagrow { display:flex; gap:6px; align-items:center; padding:10px 2px 0; flex-wrap:wrap; }
+  .addtag { font-size:11.5px; color:var(--muted); border:1px dashed var(--lineStrong); border-radius:8px; padding:0 8px; line-height:18px; }
+  .taginput { position:relative; }
+  .taginput input { height:22px; border:1px solid var(--accent); border-radius:8px; padding:0 8px; font:12px var(--ui); width:120px;
+                    box-shadow:0 0 0 3px var(--accentSoft); }
+  .taginput .menu { top:28px; left:0; min-width:170px; }
+  .picker .prow { padding:7px 18px; }
+  .picker .prow.off { color:var(--faint); }
+  .picker .prow.sel { background:var(--accentSoft); }
+</style>
+<style>
+  .tb { display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .lights { display:flex; gap:7px; margin-right:6px; } .lights i { width:11px; height:11px; border-radius:50%; background:#D9DCE1; display:block; }
+  .search { flex:1; max-width:340px; margin:0 auto; height:28px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--faint); display:flex; align-items:center; padding:0 10px; font-size:12.5px; }
+  .envbtn { display:flex; align-items:center; gap:7px; height:28px; padding:0 10px; border:1px solid var(--line); border-radius:7px; background:var(--panel); font-weight:500; }
+  .envbtn.open { box-shadow:0 0 0 3px var(--accentSoft); border-color:var(--accent); }
+  .cdot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
+  .themes { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--muted); font-size:12px; }
+  .themes span { width:24px; height:22px; display:grid; place-items:center; border-radius:5px; } .themes .on { background:var(--bg); color:var(--text); }
+  table.vars { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.vars th { text-align:left; font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; padding:6px 8px; }
+  table.vars td { white-space:nowrap; padding:0 8px; height:32px; border-top:1px solid var(--line); }
+  .mono { font-family:var(--mono); font-size:12px; }
+  .cb { width:14px; height:14px; border-radius:3px; background:var(--accent); display:inline-block; vertical-align:middle; }
+  .cb.off { background:var(--panel); border:1.5px solid var(--lineStrong); }
+  .type { font-size:11.5px; color:var(--muted); } .type.secret { color:#B45309; }
+  .eye { color:var(--faint); font-size:12px; }
+  .tabs { display:flex; gap:18px; border-bottom:1px solid var(--line); padding:0 18px; }
+  .tabs div { padding:9px 0; color:var(--muted); font-weight:500; } .tabs .on { color:var(--text); box-shadow:inset 0 -2px var(--accent); }
+  .tabs .b { color:var(--faint); font-weight:400; font-size:11.5px; margin-left:3px; }
+  .segs { display:inline-flex; border:1px solid var(--line); border-radius:7px; padding:2px; background:var(--raised); gap:2px; }
+  .segs span { padding:3px 10px; border-radius:5px; color:var(--muted); font-size:12px; } .segs .on { background:var(--panel); color:var(--text); box-shadow:0 0 0 1px var(--line); }
+  .field { height:30px; border:1px solid var(--line); border-radius:7px; background:var(--raised); display:flex; align-items:center; padding:0 10px; }
+  .lab { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; margin:14px 0 6px; }
+  .var { color:var(--accent); background:var(--accentSoft); border-radius:3px; padding:0 1px; }
+  .var.miss { color:#B45309; background:rgba(180,83,9,.10); }
+  .note { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; padding:9px 12px; border-radius:8px; background:var(--raised); border:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+  .banner { display:flex; gap:10px; align-items:center; padding:9px 14px; background:#FFF7ED; border-bottom:1px solid #FBE3C6; color:#7C3A06; font-size:12.5px; }
+  .banner a { margin-left:auto; color:#B45309; font-weight:600; }
+  .ac { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.14); width:360px; padding:4px; z-index:3; }
+  .ac .it { display:grid; grid-template-columns:1fr auto 90px; gap:10px; align-items:center; height:30px; padding:0 8px; border-radius:5px; }
+  .ac .it.hl { background:var(--accentSoft); }
+  .ac .sc { font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.04em; }
+  .ac .val { font:11.5px var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+  .ac .foot { border-top:1px solid var(--line); margin-top:4px; padding:6px 8px 2px; color:var(--faint); font-size:11px; }
+  .tip { position:absolute; background:#14171B; color:#fff; border-radius:8px; padding:8px 10px; font-size:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); z-index:3; width:250px; }
+  .tip .k { color:#9AA2AD; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .tip .v { font:12px var(--mono); margin:2px 0 6px; }
+  textarea.bulk { width:100%; height:170px; border:1px solid var(--accent); border-radius:8px; padding:10px; font:12px/1.7 var(--mono); color:var(--text); box-shadow:0 0 0 3px var(--accentSoft); resize:none; }
+</style>
+<style>
+  .zone { border:1.5px dashed var(--lineStrong); border-radius:10px; padding:26px; text-align:center; color:var(--muted); background:var(--raised); }
+  .zone b { color:var(--text); }
+  .rep { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
+  .rep .n { margin-left:auto; color:var(--faint); font-size:11.5px; }
+  .opt { display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; }
+  .opt.on { border-color:var(--accent); box-shadow:0 0 0 3px var(--accentSoft); }
+  .radio { width:13px; height:13px; border-radius:50%; border:1.5px solid var(--lineStrong); flex:none; box-sizing:border-box; }
+  .opt.on .radio { border:4px solid var(--accent); }
+  .sw { width:28px; height:16px; border-radius:9px; background:var(--lineStrong); position:relative; flex:none; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#fff; }
+  .err { padding:10px 12px; border-radius:8px; background:rgba(185,28,28,.07); color:#991B1B; font-size:12.5px; line-height:1.5; }
+  pre.script { margin:0; padding:10px; border-radius:8px; background:var(--raised); border:1px solid var(--line); font:11.5px/1.6 var(--mono); color:var(--muted); white-space:pre-wrap; }
+  .itoast { display:inline-flex; gap:12px; align-items:center; background:#14171B; color:#fff; border-radius:9px; padding:10px 14px; font-size:12.5px; box-shadow:0 8px 24px rgba(0,0,0,.2); }
+  .itoast a { color:#8EA6FF; font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Phase 5 · Import and export</h1>
+<p class="lede">New screens for review, light theme. The cURL tab and the Postman/OpenAPI previews follow the approved <code>Import.dc.html</code>. Plan: <code>docs/PHASE5.md</code>.</p>
+<div class="grid"><div class="frame"><div class="scrim"><div class="dialog" style="max-width:560px"><h3>Import</h3><div class="tabs" style="margin-top:6px"><div class="">cURL</div><div class="on">File</div></div><div style="padding:16px 18px">
+<div class="zone"><div style="font-size:20px">⇪</div><b>Choose a file</b> or <b>paste its text</b><div style="margin-top:6px;font-size:12px">Postman collection or environment · OpenAPI 3.0/3.1 (JSON, YAML) · Reqly export · up to 20 MB</div></div>
+<div style="margin-top:12px;color:var(--muted);font-size:12px">Nothing runs on import. Scripts are kept, never executed. Nothing is saved until you press Import.</div></div><div class="foot"><span></span><span class="btn">Cancel</span><span class="btn pri" style="opacity:.5">Import</span></div></div></div><div class="cap"><b>1 · Import: File tab</b><span>Replaces the prototype's separate Postman and OpenAPI tabs: the format is detected from the content. Opens from the sidebar footer, palette and ⌘O.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:560px"><h3>Import</h3><div class="tabs" style="margin-top:6px"><div class="">cURL</div><div class="on">File</div></div><div style="padding:14px 18px">
+<div style="display:flex;gap:10px;align-items:center"><span style="font-size:18px">▤</span><div><b>acme.postman_environment.json</b><div style="color:var(--muted);font-size:12px">Postman environment · 7 variables (2 secret)</div></div><span style="margin-left:auto;color:#15803D;font-weight:600;font-size:12px">Valid</span></div>
+<div class="lab">Compatibility report</div>
+<div class="rep"><span class="cdot" style="background:#15803D"></span> Environment "Staging", 7 variables<span class="n">imported</span></div>
+<div class="rep"><span class="cdot" style="background:#15803D"></span> 2 secret values<span class="n">to the keychain</span></div>
+<div class="rep"><span class="cdot" style="background:#B45309"></span> 1 disabled variable<span class="n">imported, off</span></div>
+<div class="lab">Into project</div><div class="field">Acme API ▾</div></div><div class="foot"><span></span><span class="btn">Cancel</span><span class="btn pri">Import environment</span></div></div></div><div class="cap"><b>2 · Postman environment preview</b><span>A name already in the project gets " (2)". Secret values go to the keychain.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:560px"><h3>Import</h3><div class="tabs" style="margin-top:6px"><div class="">cURL</div><div class="on">File</div></div><div style="padding:14px 18px">
+<div style="display:flex;gap:10px;align-items:center"><span style="font-size:18px">▤</span><div><b>huge-spec.yaml</b><div style="color:var(--muted);font-size:12px">34.2 MB</div></div></div>
+<div class="err" style="margin-top:12px"><b>This file is too large to import.</b> The limit is 20 MB. Split the spec, or remove unused components.</div>
+<div class="err" style="margin-top:8px;opacity:.85">Other errors read like: <span class="mono">item[3].request.url</span> is not a string or URL object.</div></div><div class="foot"><span></span><span class="btn">Choose another file</span><span class="btn pri" style="opacity:.5">Import</span></div></div></div><div class="cap"><b>3 · Import error</b><span>Errors say what and where, never variable values. Malformed, unknown, too deep or too many requests are refused the same way.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:560px"><h3>Export · Users</h3><div style="padding:14px 18px">
+<div class="lab" style="margin-top:0">Format</div>
+<div class="opt on"><span class="radio"></span><div><b>Reqly</b><div style="color:var(--muted);font-size:12px">Everything: folders, auth, variables, tags, scripts</div></div></div>
+<div class="opt"><span class="radio"></span><div><b>Postman Collection v2.1</b><div style="color:var(--muted);font-size:12px">Tags are lost; request variables become comments</div></div></div>
+<div style="display:flex;align-items:center;gap:10px;margin-top:14px"><span class="sw"></span><div><b>Include secret values</b><div style="color:var(--muted);font-size:12px">Off: 3 secret variables are exported empty and marked secret</div></div></div>
+<div style="margin-top:12px;color:var(--muted);font-size:12px">12 requests · 2 subfolders · 5 variables</div></div><div class="foot"><span></span><span class="btn">Cancel</span><span class="btn pri">Export…</span></div></div></div><div class="cap"><b>4 · Export dialog</b><span>From the folder menu, the project menu or the Environments screen. Saves with the system dialog.</span></div></div><div class="frame"><div class="scrim"><div class="dialog" style="max-width:440px"><h3>Include secret values?</h3><div style="padding:14px 18px;font-size:13px;line-height:1.6">The exported file will contain <b>3 secret values in plain text</b>. Anyone with the file can read them. Only share it with people who should have these credentials.</div><div class="foot"><span></span><span class="btn">Cancel</span><span class="btn" style="background:#B91C1C;color:#fff;border-color:#B91C1C">Include secrets</span></div></div></div><div class="cap"><b>5 · Secrets confirm</b><span>Asked every time the switch is turned on.</span></div></div><div class="frame"><div class="editor" style="padding:0">
+<div class="tabs"><div>Params</div><div>Headers</div><div>Body</div><div>Auth</div><div>Vars</div><div class="on">Settings</div></div>
+<div style="padding:12px 18px"><div class="lab" style="margin-top:0">Imported scripts (not run)</div>
+<div style="color:var(--muted);font-size:12px;margin-bottom:8px">From Postman. Reqly never runs scripts. They are kept so a Postman export gives them back.</div>
+<div style="font-size:11.5px;color:var(--faint);margin-bottom:4px">TEST</div>
+<pre class="script">pm.test("status is 200", () =&gt; {
+  pm.response.to.have.status(200);
+});
+pm.environment.set("token", pm.response.json().token);</pre></div></div><div class="cap"><b>6 · Imported scripts</b><span>Read-only, under the request's Settings tab. Shown only for requests that have them.</span></div></div><div class="frame"><div style="padding:26px;background:var(--bg);min-height:120px;display:grid;place-items:center">
+<div class="itoast">Imported 24 requests into Acme API · 2 items unsupported <a>Show report</a></div></div><div class="cap"><b>7 · After import</b><span>The new folder is selected in the sidebar; no request is opened or sent.</span></div></div></div>
+</body>
+</html>

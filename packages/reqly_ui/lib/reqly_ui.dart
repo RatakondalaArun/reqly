@@ -9,6 +9,7 @@ export 'src/widgets/rq_badges.dart';
 export 'src/widgets/rq_button.dart';
 export 'src/widgets/rq_code_view.dart';
 export 'src/widgets/rq_command_palette.dart';
+export 'src/widgets/rq_import.dart';
 export 'src/widgets/rq_key_value_editor.dart';
 export 'src/widgets/rq_menu.dart';
 export 'src/widgets/rq_misc.dart';

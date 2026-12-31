@@ -7,6 +7,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../environments/environment_actions.dart';
+import '../import_export/import_dialog.dart';
 import '../palette/palette.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
@@ -54,6 +55,10 @@ class _ManageEnvsIntent extends Intent {
   const _ManageEnvsIntent();
 }
 
+class _ImportIntent extends Intent {
+  const _ImportIntent();
+}
+
 class _NextTabIntent extends Intent {
   const _NextTabIntent(this.delta);
 
@@ -79,6 +84,7 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   both(LogicalKeyboardKey.comma, const _SettingsIntent());
   both(LogicalKeyboardKey.keyE, const _EnvMenuIntent());
   both(LogicalKeyboardKey.keyE, const _ManageEnvsIntent(), shift: true);
+  both(LogicalKeyboardKey.keyO, const _ImportIntent());
   both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
   both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
@@ -120,6 +126,7 @@ class WorkspacePage extends ConsumerWidget {
           _SettingsIntent: CallbackAction<_SettingsIntent>(onInvoke: (_) => context.go('/settings')),
           _EnvMenuIntent: CallbackAction<_EnvMenuIntent>(onInvoke: (_) => EnvironmentActions.showMenu(context, ref)),
           _ManageEnvsIntent: CallbackAction<_ManageEnvsIntent>(onInvoke: (_) => EnvironmentActions.manage(context)),
+          _ImportIntent: CallbackAction<_ImportIntent>(onInvoke: (_) => showImportDialog(context)),
           _CancelIntent: CallbackAction<_CancelIntent>(
             onInvoke: (_) => active != null && active.isRunning ? tabs.cancel(active.id) : null,
           ),
