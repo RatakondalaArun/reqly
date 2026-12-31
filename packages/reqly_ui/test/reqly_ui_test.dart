@@ -475,4 +475,14 @@ void main() {
     expect(doc.longestLine, '  "a": ['.length + 1); // the \r counts toward width
     expect(RqCodeDocument.build('').lineCount, 1);
   });
+
+  testWidgets('RqLogo keeps the R proportions and is labelled', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_app(const Center(child: RqLogo(size: 40))));
+    final size = tester.getSize(find.byType(CustomPaint).last);
+    expect(size.height, 40);
+    expect(size.width, closeTo(40 * 318 / 424, 0.01));
+    expect(find.bySemanticsLabel('Reqly'), findsOneWidget);
+    handle.dispose();
+  });
 }

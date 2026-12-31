@@ -1,3 +1,5 @@
+<img src="design/logo/reqly-icon.svg" width="96" alt="Reqly">
+
 # Reqly
 
 A lightweight, local-first REST API client for macOS, Windows and Linux, built with Flutter. No account, no cloud,

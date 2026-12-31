@@ -264,7 +264,7 @@ class _TitleBar extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
     return AppTitleBar(
       children: [
-        Icon(Icons.bolt, size: 16, color: c.accent),
+        RqLogo(size: 15, color: c.accent),
         const SizedBox(width: RqSpace.s),
         Text('Reqly', style: t.bodyStrong),
         const SizedBox(width: RqSpace.xl),

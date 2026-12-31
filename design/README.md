@@ -16,6 +16,18 @@ reference for markup, copy, colours and behaviour; open the canvas link to click
 | `History.dc.html` | History with method and status filters |
 | `UiKit.dc.html` | `reqly_ui` tokens and components |
 
+## Logo
+
+A solid white R with a round counter on an indigo tile (`#5A73F5` to `#2A3CB4`, top left to bottom right).
+`logo/generate.py` is the source:
+
+- `logo/reqly-icon.svg`: the app icon on the macOS grid.
+- `logo/reqly-icon-flat.svg`: full bleed, for Windows, Linux and 16 to 32 px.
+- `logo/reqly-mark.svg`: the R alone.
+
+`python3 design/logo/generate.py --assets` re-renders every app icon: the macOS AppIcon set, the Windows `.ico`
+and `packaging/linux/reqly.png`. It needs `rsvg-convert`. In the app, `RqLogo` (reqly_ui) draws the same R.
+
 ## Design tokens
 
 The source of truth in code is `packages/reqly_ui/lib/src/tokens/`. Values below match it.

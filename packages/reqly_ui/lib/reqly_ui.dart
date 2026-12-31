@@ -14,6 +14,7 @@ export 'src/widgets/rq_focus.dart';
 export 'src/widgets/rq_hotkey.dart';
 export 'src/widgets/rq_import.dart';
 export 'src/widgets/rq_key_value_editor.dart';
+export 'src/widgets/rq_logo.dart';
 export 'src/widgets/rq_menu.dart';
 export 'src/widgets/rq_misc.dart';
 export 'src/widgets/rq_segmented.dart';
