@@ -87,6 +87,7 @@ abstract final class RequestActions {
       context,
       initialName: tab.spec.displayName == 'New request' ? '' : tab.spec.displayName,
       initialFolderId: tab.spec.collectionId,
+      initialTags: tab.spec.tags,
     );
     if (choice == null) return;
     var folderId = choice.folderId;
@@ -96,7 +97,7 @@ abstract final class RequestActions {
     final spec = saveAs || tab.isQuick ? tab.spec.copyWith(id: newId(), createdAt: DateTime.now().toUtc()) : tab.spec;
     final stored = await repo.saveRequest(
       projectId,
-      spec.copyWith(name: choice.name, collectionId: folderId, clearCollection: folderId == null),
+      spec.copyWith(name: choice.name, collectionId: folderId, clearCollection: folderId == null, tags: choice.tags),
     );
     ref.read(tabsProvider.notifier).markSaved(tabId, stored);
     if (context.mounted) {
@@ -107,12 +108,15 @@ abstract final class RequestActions {
   }
 
   /// Copies the active tab as a cURL command (variables resolved).
-  static Future<String?> curlFor(WidgetRef ref, RequestTab tab) async {
-    final inherited = await ref.read(workspaceRepositoryProvider).inheritedAuth(tab.spec.collectionId);
+  static Future<String?> curlFor(WidgetRef ref, RequestTab tab) => curlForSpec(ref, tab.spec);
+
+  /// [spec] as a cURL command (variables resolved), or null if it cannot be built.
+  static Future<String?> curlForSpec(WidgetRef ref, RequestSpec spec) async {
+    final inherited = await ref.read(workspaceRepositoryProvider).inheritedAuth(spec.collectionId);
     try {
       final resolved = RequestBuilder(
         defaults: ref.read(defaultSettingsProvider),
-      ).resolve(tab.spec, ref.read(variableChainProvider), inheritedAuth: inherited);
+      ).resolve(spec, ref.read(variableChainProvider), inheritedAuth: inherited);
       return CurlExporter.export(resolved);
     } on RequestBuildException {
       return null;

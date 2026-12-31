@@ -149,10 +149,11 @@ class TabsController extends Notifier<TabsState> {
     return tab.id;
   }
 
-  /// Opens a saved request, focusing its tab if already open.
-  void openSaved(RequestSpec spec) {
+  /// Opens a saved request, focusing its tab if already open (unless
+  /// [newTab] asks for a second tab).
+  void openSaved(RequestSpec spec, {bool newTab = false}) {
     final existing = state.tabs.where((t) => t.savedRequestId == spec.id).firstOrNull;
-    if (existing != null) {
+    if (existing != null && !newTab) {
       select(existing.id);
       return;
     }
@@ -202,6 +203,59 @@ class TabsController extends Notifier<TabsState> {
       ),
     );
     return previous;
+  }
+
+  /// Tabs of saved requests that were deleted become quick requests, so
+  /// nothing typed in them is lost.
+  void detachSaved(Set<String> requestIds) {
+    if (!state.tabs.any((t) => requestIds.contains(t.savedRequestId))) return;
+    _set(
+      TabsState([
+        for (final t in state.tabs)
+          requestIds.contains(t.savedRequestId)
+              ? RequestTab(id: t.id, spec: t.spec, run: t.run, warnings: t.warnings)
+              : t,
+      ], state.activeId),
+    );
+  }
+
+  /// Links quick tabs back to a restored request (undo of a delete).
+  void reattach(RequestSpec stored) {
+    if (!state.tabs.any((t) => t.isQuick && t.spec.id == stored.id)) return;
+    _set(
+      TabsState([
+        for (final t in state.tabs)
+          t.isQuick && t.spec.id == stored.id ? t.copyWith(savedRequestId: stored.id, savedSnapshot: stored) : t,
+      ], state.activeId),
+    );
+  }
+
+  /// A saved request changed outside its tab (rename, move, tags): carry the
+  /// change into an open tab, keeping that tab's unsaved edits.
+  void syncSaved(RequestSpec stored) {
+    if (!state.tabs.any((t) => t.savedRequestId == stored.id)) return;
+    _set(
+      TabsState([
+        for (final t in state.tabs)
+          if (t.savedRequestId == stored.id)
+            t.copyWith(
+              spec: t.spec.copyWith(
+                name: stored.name,
+                collectionId: stored.collectionId,
+                clearCollection: stored.collectionId == null,
+                tags: stored.tags,
+              ),
+              savedSnapshot: (t.savedSnapshot ?? stored).copyWith(
+                name: stored.name,
+                collectionId: stored.collectionId,
+                clearCollection: stored.collectionId == null,
+                tags: stored.tags,
+              ),
+            )
+          else
+            t,
+      ], state.activeId),
+    );
   }
 
   /// Marks [id] as saved as [stored].

@@ -1290,6 +1290,183 @@ class RequestsCompanion extends UpdateCompanion<Request> {
   }
 }
 
+class $RequestTagsTable extends RequestTags with TableInfo<$RequestTagsTable, RequestTag> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RequestTagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _requestIdMeta = const VerificationMeta('requestId');
+  @override
+  late final GeneratedColumn<String> requestId = GeneratedColumn<String>(
+    'request_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('REFERENCES requests (id) ON DELETE CASCADE'),
+  );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
+  @override
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [requestId, tag];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'request_tags';
+  @override
+  VerificationContext validateIntegrity(Insertable<RequestTag> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('request_id')) {
+      context.handle(_requestIdMeta, requestId.isAcceptableOrUnknown(data['request_id']!, _requestIdMeta));
+    } else if (isInserting) {
+      context.missing(_requestIdMeta);
+    }
+    if (data.containsKey('tag')) {
+      context.handle(_tagMeta, tag.isAcceptableOrUnknown(data['tag']!, _tagMeta));
+    } else if (isInserting) {
+      context.missing(_tagMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {requestId, tag};
+  @override
+  RequestTag map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RequestTag(
+      requestId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}request_id'])!,
+      tag: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}tag'])!,
+    );
+  }
+
+  @override
+  $RequestTagsTable createAlias(String alias) {
+    return $RequestTagsTable(attachedDatabase, alias);
+  }
+}
+
+class RequestTag extends DataClass implements Insertable<RequestTag> {
+  final String requestId;
+  final String tag;
+  const RequestTag({required this.requestId, required this.tag});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['request_id'] = Variable<String>(requestId);
+    map['tag'] = Variable<String>(tag);
+    return map;
+  }
+
+  RequestTagsCompanion toCompanion(bool nullToAbsent) {
+    return RequestTagsCompanion(requestId: Value(requestId), tag: Value(tag));
+  }
+
+  factory RequestTag.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RequestTag(
+      requestId: serializer.fromJson<String>(json['requestId']),
+      tag: serializer.fromJson<String>(json['tag']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'requestId': serializer.toJson<String>(requestId), 'tag': serializer.toJson<String>(tag)};
+  }
+
+  RequestTag copyWith({String? requestId, String? tag}) =>
+      RequestTag(requestId: requestId ?? this.requestId, tag: tag ?? this.tag);
+  RequestTag copyWithCompanion(RequestTagsCompanion data) {
+    return RequestTag(
+      requestId: data.requestId.present ? data.requestId.value : this.requestId,
+      tag: data.tag.present ? data.tag.value : this.tag,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RequestTag(')
+          ..write('requestId: $requestId, ')
+          ..write('tag: $tag')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(requestId, tag);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is RequestTag && other.requestId == this.requestId && other.tag == this.tag);
+}
+
+class RequestTagsCompanion extends UpdateCompanion<RequestTag> {
+  final Value<String> requestId;
+  final Value<String> tag;
+  final Value<int> rowid;
+  const RequestTagsCompanion({
+    this.requestId = const Value.absent(),
+    this.tag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RequestTagsCompanion.insert({required String requestId, required String tag, this.rowid = const Value.absent()})
+    : requestId = Value(requestId),
+      tag = Value(tag);
+  static Insertable<RequestTag> custom({
+    Expression<String>? requestId,
+    Expression<String>? tag,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (requestId != null) 'request_id': requestId,
+      if (tag != null) 'tag': tag,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RequestTagsCompanion copyWith({Value<String>? requestId, Value<String>? tag, Value<int>? rowid}) {
+    return RequestTagsCompanion(
+      requestId: requestId ?? this.requestId,
+      tag: tag ?? this.tag,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (requestId.present) {
+      map['request_id'] = Variable<String>(requestId.value);
+    }
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RequestTagsCompanion(')
+          ..write('requestId: $requestId, ')
+          ..write('tag: $tag, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $EnvironmentsTable extends Environments with TableInfo<$EnvironmentsTable, Environment> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3066,6 +3243,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final $CollectionsTable collections = $CollectionsTable(this);
   late final $RequestsTable requests = $RequestsTable(this);
+  late final $RequestTagsTable requestTags = $RequestTagsTable(this);
   late final $EnvironmentsTable environments = $EnvironmentsTable(this);
   late final $VariablesTable variables = $VariablesTable(this);
   late final $HistoryEntriesTable historyEntries = $HistoryEntriesTable(this);
@@ -3078,6 +3256,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     projects,
     collections,
     requests,
+    requestTags,
     environments,
     variables,
     historyEntries,
@@ -3101,6 +3280,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName('collections', limitUpdateKind: UpdateKind.delete),
       result: [TableUpdate('requests', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName('requests', limitUpdateKind: UpdateKind.delete),
+      result: [TableUpdate('request_tags', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName('projects', limitUpdateKind: UpdateKind.delete),
@@ -3948,6 +4131,19 @@ final class $$RequestsTableReferences extends BaseReferences<_$AppDatabase, $Req
     if (item == null) return manager;
     return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
   }
+
+  static MultiTypedResultKey<$RequestTagsTable, List<RequestTag>> _requestTagsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.requestTags, aliasName: 'requests__id__request_tags__request_id');
+
+  $$RequestTagsTableProcessedTableManager get requestTagsRefs {
+    final manager = $$RequestTagsTableTableManager(
+      $_db,
+      $_db.requestTags,
+    ).filter((f) => f.requestId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_requestTagsRefsTable($_db));
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$RequestsTableFilterComposer extends Composer<_$AppDatabase, $RequestsTable> {
@@ -4016,6 +4212,24 @@ class $$RequestsTableFilterComposer extends Composer<_$AppDatabase, $RequestsTab
           ),
     );
     return composer;
+  }
+
+  Expression<bool> requestTagsRefs(Expression<bool> Function($$RequestTagsTableFilterComposer f) f) {
+    final $$RequestTagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.requestTags,
+      getReferencedColumn: (t) => t.requestId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$RequestTagsTableFilterComposer(
+            $db: $db,
+            $table: $db.requestTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -4151,6 +4365,24 @@ class $$RequestsTableAnnotationComposer extends Composer<_$AppDatabase, $Request
     );
     return composer;
   }
+
+  Expression<T> requestTagsRefs<T extends Object>(Expression<T> Function($$RequestTagsTableAnnotationComposer a) f) {
+    final $$RequestTagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.requestTags,
+      getReferencedColumn: (t) => t.requestId,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$RequestTagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.requestTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$RequestsTableTableManager
@@ -4166,7 +4398,7 @@ class $$RequestsTableTableManager
           $$RequestsTableUpdateCompanionBuilder,
           (Request, $$RequestsTableReferences),
           Request,
-          PrefetchHooks Function({bool projectId, bool collectionId})
+          PrefetchHooks Function({bool projectId, bool collectionId, bool requestTagsRefs})
         > {
   $$RequestsTableTableManager(_$AppDatabase db, $RequestsTable table)
     : super(
@@ -4235,10 +4467,10 @@ class $$RequestsTableTableManager
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable<$RequestsTable, Request>(table), $$RequestsTableReferences(db, table, e)))
               .toList(),
-          prefetchHooksCallback: ({projectId = false, collectionId = false}) {
+          prefetchHooksCallback: ({projectId = false, collectionId = false, requestTagsRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [],
+              explicitlyWatchedTables: [if (requestTagsRefs) db.requestTags],
               addJoins:
                   <
                     T extends TableManagerState<
@@ -4279,7 +4511,17 @@ class $$RequestsTableTableManager
                     return state;
                   },
               getPrefetchedDataCallback: (items) async {
-                return [];
+                return [
+                  if (requestTagsRefs)
+                    await $_getPrefetchedDataByColumns<Request, $RequestsTable, RequestTag, $RequestTagsTable>(
+                      currentTable: table,
+                      referencedTable: $$RequestsTableReferences._requestTagsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$RequestsTableReferences(db, table, p0).requestTagsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'request_id',
+                      typedResults: items,
+                    ),
+                ];
               },
             );
           },
@@ -4299,7 +4541,209 @@ typedef $$RequestsTableProcessedTableManager =
       $$RequestsTableUpdateCompanionBuilder,
       (Request, $$RequestsTableReferences),
       Request,
-      PrefetchHooks Function({bool projectId, bool collectionId})
+      PrefetchHooks Function({bool projectId, bool collectionId, bool requestTagsRefs})
+    >;
+typedef $$RequestTagsTableCreateCompanionBuilder =
+    RequestTagsCompanion Function({required String requestId, required String tag, Value<int> rowid});
+typedef $$RequestTagsTableUpdateCompanionBuilder =
+    RequestTagsCompanion Function({Value<String> requestId, Value<String> tag, Value<int> rowid});
+
+final class $$RequestTagsTableReferences extends BaseReferences<_$AppDatabase, $RequestTagsTable, RequestTag> {
+  $$RequestTagsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $RequestsTable _requestIdTable(_$AppDatabase db) =>
+      db.requests.createAlias('request_tags__request_id__requests__id');
+
+  $$RequestsTableProcessedTableManager get requestId {
+    final $_column = $_itemColumn<String>('request_id')!;
+
+    final manager = $$RequestsTableTableManager($_db, $_db.requests).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_requestIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$RequestTagsTableFilterComposer extends Composer<_$AppDatabase, $RequestTagsTable> {
+  $$RequestTagsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tag => $composableBuilder(column: $table.tag, builder: (column) => ColumnFilters(column));
+
+  $$RequestsTableFilterComposer get requestId {
+    final $$RequestsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.requestId,
+      referencedTable: $db.requests,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$RequestsTableFilterComposer(
+            $db: $db,
+            $table: $db.requests,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RequestTagsTableOrderingComposer extends Composer<_$AppDatabase, $RequestTagsTable> {
+  $$RequestTagsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => ColumnOrderings(column));
+
+  $$RequestsTableOrderingComposer get requestId {
+    final $$RequestsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.requestId,
+      referencedTable: $db.requests,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$RequestsTableOrderingComposer(
+            $db: $db,
+            $table: $db.requests,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RequestTagsTableAnnotationComposer extends Composer<_$AppDatabase, $RequestTagsTable> {
+  $$RequestTagsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tag => $composableBuilder(column: $table.tag, builder: (column) => column);
+
+  $$RequestsTableAnnotationComposer get requestId {
+    final $$RequestsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.requestId,
+      referencedTable: $db.requests,
+      getReferencedColumn: (t) => t.id,
+      builder: (joinBuilder, {$addJoinBuilderToRootComposer, $removeJoinBuilderFromRootComposer}) =>
+          $$RequestsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.requests,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer: $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RequestTagsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RequestTagsTable,
+          RequestTag,
+          $$RequestTagsTableFilterComposer,
+          $$RequestTagsTableOrderingComposer,
+          $$RequestTagsTableAnnotationComposer,
+          $$RequestTagsTableCreateCompanionBuilder,
+          $$RequestTagsTableUpdateCompanionBuilder,
+          (RequestTag, $$RequestTagsTableReferences),
+          RequestTag,
+          PrefetchHooks Function({bool requestId})
+        > {
+  $$RequestTagsTableTableManager(_$AppDatabase db, $RequestTagsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$RequestTagsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$RequestTagsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$RequestTagsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> requestId = const Value.absent(),
+                Value<String> tag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RequestTagsCompanion(requestId: requestId, tag: tag, rowid: rowid),
+          createCompanionCallback:
+              ({required String requestId, required String tag, Value<int> rowid = const Value.absent()}) =>
+                  RequestTagsCompanion.insert(requestId: requestId, tag: tag, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (e.readTable<$RequestTagsTable, RequestTag>(table), $$RequestTagsTableReferences(db, table, e)),
+              )
+              .toList(),
+          prefetchHooksCallback: ({requestId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (requestId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.requestId,
+                                referencedTable: $$RequestTagsTableReferences._requestIdTable(db),
+                                referencedColumn: $$RequestTagsTableReferences._requestIdTable(db).id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$RequestTagsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RequestTagsTable,
+      RequestTag,
+      $$RequestTagsTableFilterComposer,
+      $$RequestTagsTableOrderingComposer,
+      $$RequestTagsTableAnnotationComposer,
+      $$RequestTagsTableCreateCompanionBuilder,
+      $$RequestTagsTableUpdateCompanionBuilder,
+      (RequestTag, $$RequestTagsTableReferences),
+      RequestTag,
+      PrefetchHooks Function({bool requestId})
     >;
 typedef $$EnvironmentsTableCreateCompanionBuilder =
     EnvironmentsCompanion Function({
@@ -5299,6 +5743,7 @@ class $AppDatabaseManager {
   $$ProjectsTableTableManager get projects => $$ProjectsTableTableManager(_db, _db.projects);
   $$CollectionsTableTableManager get collections => $$CollectionsTableTableManager(_db, _db.collections);
   $$RequestsTableTableManager get requests => $$RequestsTableTableManager(_db, _db.requests);
+  $$RequestTagsTableTableManager get requestTags => $$RequestTagsTableTableManager(_db, _db.requestTags);
   $$EnvironmentsTableTableManager get environments => $$EnvironmentsTableTableManager(_db, _db.environments);
   $$VariablesTableTableManager get variables => $$VariablesTableTableManager(_db, _db.variables);
   $$HistoryEntriesTableTableManager get historyEntries => $$HistoryEntriesTableTableManager(_db, _db.historyEntries);

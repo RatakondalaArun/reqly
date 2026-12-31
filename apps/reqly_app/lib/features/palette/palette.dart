@@ -10,6 +10,8 @@ import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
+import '../sidebar/project_switcher.dart';
+import '../workspace/workspace_actions.dart';
 
 /// Opens the command palette with every command and saved request.
 Future<void> openPalette(BuildContext context, WidgetRef ref) {
@@ -111,6 +113,32 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       icon: Icons.brightness_auto_outlined,
       section: 'Appearance',
       onSelect: () => theme.set(ThemeMode.system),
+    ),
+    for (final p in ref.read(projectsProvider).value ?? const <ProjectSummary>[])
+      if (p.project.id != ref.read(projectIdProvider))
+        RqPaletteItem(
+          id: 'project-${p.project.id}',
+          label: 'Switch project: ${p.project.name}',
+          icon: Icons.folder_special_outlined,
+          section: 'Projects',
+          keywords: 'workspace',
+          onSelect: () => WorkspaceActions.switchProject(ref, p.project.id),
+        ),
+    RqPaletteItem(
+      id: 'project-new',
+      label: 'New project',
+      icon: Icons.create_new_folder_outlined,
+      section: 'Projects',
+      keywords: 'workspace create',
+      onSelect: () => WorkspaceActions.newProject(context, ref),
+    ),
+    RqPaletteItem(
+      id: 'project-manage',
+      label: 'Manage projects',
+      icon: Icons.tune,
+      section: 'Projects',
+      keywords: 'rename delete workspace',
+      onSelect: () => ManageProjectsDialog.show(context),
     ),
     RqPaletteItem(
       id: 'history',

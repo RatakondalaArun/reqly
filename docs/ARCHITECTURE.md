@@ -54,19 +54,34 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
 
 ```
 lib/
-  main.dart            opens the DB, loads theme and tabs before the first frame, sets up providers
+  main.dart            opens the DB, loads theme, active project and tabs before the first frame
+  platform/            macOS title bar (window_manager): hidden native bar, full-screen inset
   app.dart             MaterialApp.router; routes are screens (/ and /settings); tabs are state
-  data/db/             Drift schema v1 (8 tables), generated database.g.dart
-  data/repositories/   Settings, Workspace (projects, folders, saved requests), History, Tabs
-  state/               Riverpod providers; TabsController (tabs, edits, send, history)
+  data/db/             Drift schema v2 (9 tables, v1→v2 migration), generated database.g.dart
+  data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs
+  state/               Riverpod providers (active project, tag filter); TabsController (tabs, edits, send,
+                       history; detach/reattach/sync when saved requests change outside their tab)
   features/
     shell/             workspace page: title bar, shortcuts, sidebar, tab strip, split, status bar
-    request/           URL bar (cURL paste), params/headers/body/auth/settings editors, save dialog
+    request/           URL bar (cURL paste), tag row, params/headers/body/auth/settings editors, save dialog
     response/          status, timing, size, body (pretty/raw, wrap), headers, cookies, timeline
-    sidebar/           collections tree (folders, rename, delete) and history list
+    sidebar/           project switcher and manage dialog; collections tree (menus, inline rename, drag and
+                       drop, ⌥↑/⌥↓, tag filter); history list
+    workspace/         actions shared by tree, menus and palette; folder picker; Move dialog
     palette/           command palette commands; cURL paste creates a request
     settings/          theme and request defaults
 ```
+
+### Ordering
+
+Folders and requests have a `sort_key` string. New keys come from `SortKeys.between` (reqly_core), which always
+finds a key between two others, so a move rewrites one row. Rows from schema v1 all have `'m'`; the first move in
+such a list re-spreads that list's keys once.
+
+### Tags
+
+`RequestSpec.tags` is the source; every save copies it into `request_tags` (lower-case, 1–24 of `a-z 0-9 - _`), so
+the sidebar filter and tag counts are indexed queries.
 
 ### Send pipeline
 

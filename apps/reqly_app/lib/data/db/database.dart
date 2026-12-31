@@ -50,6 +50,16 @@ class Requests extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Tags of saved requests, copied from `RequestSpec.tags` on every save so
+/// the sidebar can filter with a query. Added in schema v2.
+class RequestTags extends Table {
+  TextColumn get requestId => text().references(Requests, #id, onDelete: KeyAction.cascade)();
+  TextColumn get tag => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {requestId, tag};
+}
+
 class Environments extends Table {
   TextColumn get id => text()();
   TextColumn get projectId => text().nullable().references(Projects, #id, onDelete: KeyAction.cascade)();
@@ -124,13 +134,23 @@ class OpenTabs extends Table {
 }
 
 @DriftDatabase(
-  tables: [Projects, Collections, Requests, Environments, Variables, HistoryEntries, AppSettings, OpenTabs],
+  tables: [
+    Projects,
+    Collections,
+    Requests,
+    RequestTags,
+    Environments,
+    Variables,
+    HistoryEntries,
+    AppSettings,
+    OpenTabs,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -138,12 +158,33 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await customStatement('CREATE INDEX idx_requests_collection ON requests (collection_id)');
       await customStatement('CREATE INDEX idx_history_created ON history_entries (created_at DESC)');
+      await customStatement('CREATE INDEX idx_request_tags_tag ON request_tags (tag)');
     },
-    // Each future schema version adds a step here and a case in
+    // Each schema version adds a step here and a case in
     // test/database_test.dart.
-    onUpgrade: (m, from, to) async {},
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(requestTags);
+        await customStatement('CREATE INDEX idx_request_tags_tag ON request_tags (tag)');
+        await _backfillTags();
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// v1 kept tags only inside `spec_json`; copy them into `request_tags`.
+  Future<void> _backfillTags() async {
+    final rows = await customSelect(
+      "SELECT r.id AS id, j.value AS tag FROM requests r, json_each(r.spec_json, '\$.tags') j "
+      "WHERE json_valid(r.spec_json) AND j.type = 'text'",
+    ).get();
+    for (final r in rows) {
+      await customStatement('INSERT OR IGNORE INTO request_tags (request_id, tag) VALUES (?, ?)', [
+        r.read<String>('id'),
+        r.read<String>('tag').toLowerCase(),
+      ]);
+    }
+  }
 }

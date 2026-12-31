@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
@@ -194,5 +195,92 @@ void main() {
       expect(b == null || b == InputBorder.none || b.borderSide == BorderSide.none, isTrue);
     }
     expect(d.filled, isFalse);
+  });
+
+  testWidgets('tree row: tags, +N, inline rename submit and cancel', (tester) async {
+    String? renamed = 'unset';
+    await tester.pumpWidget(
+      _app(
+        SizedBox(
+          width: 300,
+          child: RqTreeRow(
+            label: 'Health',
+            method: 'GET',
+            tags: const ['a', 'b', 'c'],
+            editing: true,
+            onRenamed: (v) => renamed = v,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Health check');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    expect(renamed, 'Health check');
+
+    await tester.pumpWidget(
+      _app(
+        const SizedBox(
+          width: 300,
+          child: RqTreeRow(label: 'Health', method: 'GET', tags: ['a', 'b', 'c']),
+        ),
+      ),
+    );
+    expect(find.text('a'), findsOneWidget);
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.text('c'), findsNothing);
+  });
+
+  testWidgets('menu runs the chosen item after closing', (tester) async {
+    var picked = '';
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showRqMenu(context, const Offset(10, 10), [
+              RqMenuItem('Rename', () => picked = 'rename', shortcut: 'F2'),
+              const RqMenuDivider(),
+              RqMenuItem('Delete', () => picked = 'delete', danger: true),
+            ]),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('F2'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(picked, 'delete');
+  });
+
+  testWidgets('tag input adds with Enter and removes with Backspace', (tester) async {
+    var tags = <String>['smoke'];
+    await tester.pumpWidget(
+      _app(
+        StatefulBuilder(
+          builder: (context, set) => RqTagInput(
+            tags: tags,
+            suggestions: const [('regression', 3)],
+            normalize: (s) => s.trim().isEmpty ? null : s.trim().toLowerCase(),
+            onChanged: (v) => set(() => tags = v),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('+ tag'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Auth');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tags, ['smoke', 'auth']);
+    await tester.enterText(find.byType(TextField), 'reg');
+    await tester.pumpAndSettle();
+    expect(find.text('regression'), findsOneWidget, reason: 'suggestion');
+    await tester.enterText(find.byType(TextField), '');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pumpAndSettle();
+    expect(tags, ['smoke']);
   });
 }

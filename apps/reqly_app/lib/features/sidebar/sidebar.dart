@@ -8,6 +8,7 @@ import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../response/response_view.dart';
+import 'collections_view.dart';
 
 /// Left panel: saved requests or history.
 class Sidebar extends ConsumerWidget {
@@ -47,189 +48,12 @@ class Sidebar extends ConsumerWidget {
           ),
           Expanded(
             child: switch (view) {
-              SidebarView.collections => const _CollectionsView(),
+              SidebarView.collections => const CollectionsView(),
               SidebarView.history => const _HistoryView(),
             },
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CollectionsView extends ConsumerStatefulWidget {
-  const _CollectionsView();
-
-  @override
-  ConsumerState<_CollectionsView> createState() => _CollectionsViewState();
-}
-
-class _CollectionsViewState extends ConsumerState<_CollectionsView> {
-  final Set<String> _collapsed = {};
-
-  Future<void> _newFolder() async {
-    final name = await _prompt(context, 'New folder', 'Folder name');
-    if (name == null) return;
-    await ref.read(workspaceRepositoryProvider).createFolder(ref.read(projectIdProvider), name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = RqText.of(context);
-    final tree = ref.watch(workspaceTreeProvider);
-    final active = ref.watch(activeTabProvider);
-    return tree.when(
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.all(RqSpace.l),
-        child: Text('Could not load: $e', style: t.caption),
-      ),
-      data: (tree) {
-        final rows = <Widget>[];
-        void addRequests(List<Request> requests, int depth) {
-          for (final r in requests) {
-            rows.add(
-              RqTreeRow(
-                key: ValueKey(r.id),
-                label: r.name,
-                method: r.method,
-                depth: depth,
-                selected: active?.savedRequestId == r.id,
-                onTap: () => ref.read(tabsProvider.notifier).openSaved(WorkspaceRepository.specOf(r)),
-                trailing: _RowMenu(
-                  onRename: () async {
-                    final name = await _prompt(context, 'Rename request', 'Name', initial: r.name);
-                    if (name != null) await ref.read(workspaceRepositoryProvider).renameRequest(r.id, name);
-                  },
-                  onDelete: () => ref.read(workspaceRepositoryProvider).deleteRequest(r.id),
-                ),
-              ),
-            );
-          }
-        }
-
-        void addFolders(List<FolderNode> folders, int depth) {
-          for (final f in folders) {
-            final open = !_collapsed.contains(f.collection.id);
-            void toggle() =>
-                setState(() => open ? _collapsed.add(f.collection.id) : _collapsed.remove(f.collection.id));
-            rows.add(
-              RqTreeRow(
-                key: ValueKey(f.collection.id),
-                label: f.collection.name,
-                icon: open ? Icons.folder_open_outlined : Icons.folder_outlined,
-                depth: depth,
-                expanded: open,
-                onToggle: toggle,
-                trailing: _RowMenu(
-                  onRename: () async {
-                    final name = await _prompt(context, 'Rename folder', 'Name', initial: f.collection.name);
-                    if (name != null) await ref.read(workspaceRepositoryProvider).renameFolder(f.collection.id, name);
-                  },
-                  onDelete: () async {
-                    final count = f.requests.length;
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => RqDialog(
-                        title: 'Delete "${f.collection.name}"?',
-                        width: 400,
-                        actions: [
-                          RqButton(
-                            label: 'Cancel',
-                            variant: RqButtonVariant.ghost,
-                            onPressed: () => Navigator.pop(context, false),
-                          ),
-                          RqButton(
-                            label: 'Delete',
-                            variant: RqButtonVariant.danger,
-                            onPressed: () => Navigator.pop(context, true),
-                          ),
-                        ],
-                        child: Text(
-                          'The folder, its subfolders and $count saved request${count == 1 ? '' : 's'} in it are removed.',
-                          style: RqText.of(context).body,
-                        ),
-                      ),
-                    );
-                    if (ok ?? false) await ref.read(workspaceRepositoryProvider).deleteFolder(f.collection.id);
-                  },
-                  deleteLabel: 'Delete folder and its requests',
-                ),
-              ),
-            );
-            if (open) {
-              addFolders(f.folders, depth + 1);
-              addRequests(f.requests, depth + 1);
-            }
-          }
-        }
-
-        addFolders(tree.folders, 0);
-        addRequests(tree.rootRequests, 0);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(RqSpace.l, RqSpace.xs, RqSpace.s, RqSpace.xs),
-              child: RqSectionLabel(
-                'My workspace',
-                trailing: RqIconButton(
-                  icon: Icons.create_new_folder_outlined,
-                  tooltip: 'New folder',
-                  size: 24,
-                  onPressed: _newFolder,
-                ),
-              ),
-            ),
-            Expanded(
-              child: rows.isEmpty
-                  ? const RqEmptyState(
-                      title: 'No saved requests',
-                      message: 'Send a quick request, then press ⌘S to keep it here.',
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.only(bottom: RqSpace.l),
-                      children: rows,
-                    ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _RowMenu extends StatelessWidget {
-  const _RowMenu({required this.onRename, required this.onDelete, this.deleteLabel = 'Delete'});
-
-  final VoidCallback onRename;
-  final VoidCallback onDelete;
-  final String deleteLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = RqColors.of(context);
-    return PopupMenuButton<int>(
-      tooltip: 'More',
-      padding: EdgeInsets.zero,
-      iconSize: 15,
-      icon: Icon(Icons.more_horiz, size: 15, color: c.muted),
-      constraints: const BoxConstraints(minWidth: 160),
-      style: const ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(22, 22)),
-        maximumSize: WidgetStatePropertyAll(Size(22, 22)),
-        padding: WidgetStatePropertyAll(EdgeInsets.zero),
-      ),
-      onSelected: (v) => v == 0 ? onRename() : onDelete(),
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: 0, height: 32, child: Text('Rename')),
-        PopupMenuItem(
-          value: 1,
-          height: 32,
-          child: Text(deleteLabel, style: TextStyle(color: c.danger)),
-        ),
-      ],
     );
   }
 }
@@ -406,27 +230,4 @@ class _HistoryRowState extends ConsumerState<_HistoryRow> {
       ),
     );
   }
-}
-
-Future<String?> _prompt(BuildContext context, String title, String hint, {String initial = ''}) {
-  final controller = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      void submit() {
-        final v = controller.text.trim();
-        if (v.isNotEmpty) Navigator.pop(context, v);
-      }
-
-      return RqDialog(
-        title: title,
-        width: 380,
-        actions: [
-          RqButton(label: 'Cancel', variant: RqButtonVariant.ghost, onPressed: () => Navigator.pop(context)),
-          RqButton(label: 'OK', variant: RqButtonVariant.primary, onPressed: submit),
-        ],
-        child: RqTextField(controller: controller, hint: hint, autofocus: true, onSubmitted: (_) => submit()),
-      );
-    },
-  ).whenComplete(controller.dispose);
 }

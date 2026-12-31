@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/rq_theme.dart';
@@ -5,6 +6,7 @@ import '../tokens/rq_colors.dart';
 import '../tokens/rq_tokens.dart';
 import 'rq_badges.dart';
 import 'rq_button.dart';
+import 'rq_tags.dart';
 
 /// Row in the sidebar tree: folder or request.
 class RqTreeRow extends StatefulWidget {
@@ -20,6 +22,13 @@ class RqTreeRow extends StatefulWidget {
     this.onToggle,
     this.trailing,
     this.italic = false,
+    this.tags = const [],
+    this.onContextMenu,
+    this.editing = false,
+    this.onRenamed,
+    this.dropTarget = false,
+    this.dimmed = false,
+    this.focusNode,
   });
 
   final String label;
@@ -32,8 +41,29 @@ class RqTreeRow extends StatefulWidget {
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onToggle;
+
+  /// Shown on hover, such as a `⋯` menu button.
   final Widget? trailing;
   final bool italic;
+
+  /// Up to two are shown; the rest as `+N`.
+  final List<String> tags;
+
+  /// Right-click, with the pointer position in global coordinates.
+  final ValueChanged<Offset>? onContextMenu;
+
+  /// Shows an inline text field in place of the label.
+  final bool editing;
+
+  /// Called when inline editing ends: the new name, or null when cancelled.
+  final ValueChanged<String?>? onRenamed;
+
+  /// Outlined: something dragged would drop inside this row.
+  final bool dropTarget;
+
+  /// Faded: this row is being dragged.
+  final bool dimmed;
+  final FocusNode? focusNode;
 
   @override
   State<RqTreeRow> createState() => _RqTreeRowState();
@@ -41,11 +71,72 @@ class RqTreeRow extends StatefulWidget {
 
 class _RqTreeRowState extends State<RqTreeRow> {
   bool _hover = false;
+  TextEditingController? _edit;
+  FocusNode? _editFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing) _startEdit();
+  }
+
+  @override
+  void didUpdateWidget(RqTreeRow old) {
+    super.didUpdateWidget(old);
+    if (widget.editing && !old.editing) _startEdit();
+    if (!widget.editing && old.editing) _stopEdit();
+  }
+
+  void _startEdit() {
+    _edit = TextEditingController(text: widget.label)
+      ..selection = TextSelection(baseOffset: 0, extentOffset: widget.label.length);
+    _editFocus = FocusNode()
+      ..addListener(() {
+        // Clicking elsewhere saves, as in Finder.
+        if (!(_editFocus?.hasFocus ?? true) && widget.editing) _finish(_edit!.text);
+      });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _editFocus?.requestFocus());
+  }
+
+  void _stopEdit() {
+    final e = _edit;
+    final f = _editFocus;
+    _edit = null;
+    _editFocus = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      e?.dispose();
+      f?.dispose();
+    });
+  }
+
+  bool _finished = false;
+
+  void _finish(String? value) {
+    if (_finished) return;
+    _finished = true;
+    final name = value?.trim();
+    widget.onRenamed?.call(name == null || name.isEmpty || name == widget.label ? null : name);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _finished = false);
+  }
+
+  @override
+  void dispose() {
+    _edit?.dispose();
+    _editFocus?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = RqColors.of(context);
     final t = RqText.of(context);
+    final labelStyle = t.body.copyWith(
+      fontSize: 12.5,
+      color: widget.selected ? c.text : c.muted,
+      fontStyle: widget.italic ? FontStyle.italic : FontStyle.normal,
+    );
+    final shownTags = widget.tags.take(2).toList();
+    final extra = widget.tags.length - shownTags.length;
     return Semantics(
       button: true,
       selected: widget.selected,
@@ -56,49 +147,94 @@ class _RqTreeRowState extends State<RqTreeRow> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
-          onTap: widget.onTap ?? widget.onToggle,
-          child: Container(
-            height: 28,
-            margin: const EdgeInsets.symmetric(horizontal: RqSpace.s),
-            padding: EdgeInsets.only(left: RqSpace.s + widget.depth * 14.0, right: RqSpace.xs),
-            decoration: BoxDecoration(
-              color: widget.selected ? c.accentSoft : (_hover ? c.text.withValues(alpha: 0.05) : Colors.transparent),
-              borderRadius: RqRadius.mAll,
-            ),
-            child: Row(
-              children: [
-                if (widget.expanded != null)
-                  GestureDetector(
-                    onTap: widget.onToggle,
-                    child: Icon(
-                      widget.expanded! ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
-                      size: 16,
-                      color: c.faint,
+          onTap: widget.editing ? null : (widget.onTap ?? widget.onToggle),
+          onSecondaryTapDown: widget.onContextMenu == null ? null : (d) => widget.onContextMenu!(d.globalPosition),
+          child: Opacity(
+            opacity: widget.dimmed ? 0.35 : 1,
+            child: Container(
+              height: 28,
+              margin: const EdgeInsets.symmetric(horizontal: RqSpace.s),
+              padding: EdgeInsets.only(left: RqSpace.s + widget.depth * 14.0, right: RqSpace.xs),
+              decoration: BoxDecoration(
+                color: widget.selected || widget.dropTarget
+                    ? c.accentSoft
+                    : (_hover ? c.text.withValues(alpha: 0.05) : Colors.transparent),
+                borderRadius: RqRadius.mAll,
+                border: Border.all(color: widget.dropTarget ? c.accent : Colors.transparent, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  if (widget.expanded != null)
+                    GestureDetector(
+                      onTap: widget.onToggle,
+                      child: Icon(
+                        widget.expanded! ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                        size: 16,
+                        color: c.faint,
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 4),
+                  const SizedBox(width: RqSpace.xs),
+                  if (widget.method != null)
+                    RqMethodBadge(widget.method!, width: 40, fontSize: 10.5)
+                  else if (widget.icon != null) ...[
+                    Icon(widget.icon, size: 15, color: c.muted),
+                    const SizedBox(width: RqSpace.s),
+                  ],
+                  if (widget.editing && _edit != null)
+                    Expanded(
+                      child: Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+                            _finish(null);
+                            return KeyEventResult.handled;
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: SizedBox(
+                          height: 22,
+                          child: TextField(
+                            controller: _edit,
+                            focusNode: _editFocus,
+                            style: labelStyle.copyWith(color: c.text),
+                            cursorWidth: 1.5,
+                            onSubmitted: _finish,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: c.panel,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: RqSpace.s, vertical: 5),
+                              border: OutlineInputBorder(
+                                borderRadius: RqRadius.sAll,
+                                borderSide: BorderSide(color: c.accent),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: RqRadius.sAll,
+                                borderSide: BorderSide(color: c.accent),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: RqRadius.sAll,
+                                borderSide: BorderSide(color: c.accent),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Flexible(
+                      child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
                     ),
-                  )
-                else
-                  const SizedBox(width: 4),
-                const SizedBox(width: RqSpace.xs),
-                if (widget.method != null)
-                  RqMethodBadge(widget.method!, width: 40, fontSize: 10.5)
-                else if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 15, color: c.muted),
-                  const SizedBox(width: RqSpace.s),
+                    for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
+                    if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
+                    const Spacer(),
+                    if (widget.trailing != null && (_hover || widget.selected)) widget.trailing!,
+                  ],
                 ],
-                Expanded(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.body.copyWith(
-                      fontSize: 12.5,
-                      color: widget.selected ? c.text : c.muted,
-                      fontStyle: widget.italic ? FontStyle.italic : FontStyle.normal,
-                    ),
-                  ),
-                ),
-                if (widget.trailing != null && _hover) widget.trailing!,
-              ],
+              ),
             ),
           ),
         ),
@@ -107,7 +243,6 @@ class _RqTreeRowState extends State<RqTreeRow> {
   }
 }
 
-/// Centered message for empty panels.
 class RqEmptyState extends StatelessWidget {
   const RqEmptyState({super.key, required this.title, this.message, this.icon, this.actions = const []});
 

@@ -52,7 +52,7 @@ Future<ProviderContainer> testContainer(
   return ProviderContainer(
     overrides: [
       databaseProvider.overrideWithValue(db),
-      projectIdProvider.overrideWithValue(projectId),
+      projectIdProvider.overrideWith(() => ActiveProjectController(projectId)),
       executorProvider.overrideWithValue(executor),
       tabsProvider.overrideWith(() => TabsController(restored)),
     ],

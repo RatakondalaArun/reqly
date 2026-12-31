@@ -38,6 +38,24 @@ as noted.
 - [ ] Multipart file picker. Today a file is typed as `@/path`.
 - [ ] Response "save to file".
 
+## Phase 3: Projects and collections
+
+- [x] Schema v2: `request_tags` table, v1→v2 migration that copies tags out of stored specs (migration test)
+- [x] Fractional sort keys (`SortKeys`): a move writes one row; v1 lists are re-spread on first move
+- [x] Projects: switcher in the sidebar, Manage dialog (rename, delete with counts, last one protected), new
+  project, active project remembered, palette entries
+- [x] Tabs stay open across project switches; a saved request always saves back to its own project
+- [x] Row menu (right-click or `⋯`): open in new tab, rename, duplicate, move to, tags, copy as cURL, delete
+- [x] Inline rename (F2, Enter, Esc; click away saves); keyboard: ↑/↓ select, Enter open, ⌘D duplicate, ⌫ delete
+- [x] Duplicate request ("copy", placed below) and deep folder copy (subfolders, requests, tags, auth)
+- [x] Move to… dialog: any project and folder; a folder cannot go into itself or below
+- [x] Delete request with 8 s Undo; folder delete confirms; deleted requests' tabs become unsaved requests
+- [x] Drag and drop: between rows, into folders (opens after 0.6 s), to the top level; ⌥↑/⌥↓ reorders
+- [x] Tags: chip row under the URL bar for saved requests, tag field in the save dialog, chips in the tree,
+  any-of tag filter with chips and a hidden count
+- [ ] Not yet checked by hand: drag and drop, menus and project switching were verified by widget tests and the
+  app was launched on a migrated v1 database, but not clicked through.
+
 ## Later phases
 
 See `PLAN.md`. Environments (Phase 4) is the next dependency for `{{variables}}` beyond request-local ones.
@@ -47,7 +65,7 @@ See `PLAN.md`. Environments (Phase 4) is the next dependency for `{{variables}}`
 | Check | Result |
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
-| `reqly_core` tests | 44 passed |
-| `reqly_ui` tests | 13 passed |
-| `reqly_app` tests | 19 passed (unit, Drift, widget flows) |
+| `reqly_core` tests | 49 passed |
+| `reqly_ui` tests | 16 passed |
+| `reqly_app` tests | 37 passed (unit, Drift, migration, widget flows) |
 | `flutter build macos --release` | Built `Reqly.app` (52 MB); launches, creates `reqly.sqlite` in the sandbox container |

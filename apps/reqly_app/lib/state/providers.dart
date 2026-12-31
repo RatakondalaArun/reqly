@@ -10,13 +10,55 @@ final databaseProvider = Provider<AppDatabase>(
   (ref) => throw UnimplementedError('databaseProvider must be overridden'),
 );
 
-/// Overridden in `main` with the default project's id.
-final projectIdProvider = Provider<String>((ref) => throw UnimplementedError('projectIdProvider must be overridden'));
+/// The active project. Overridden in `main` with the stored choice.
+final projectIdProvider = NotifierProvider<ActiveProjectController, String>(
+  () => throw UnimplementedError('projectIdProvider must be overridden'),
+);
+
+class ActiveProjectController extends Notifier<String> {
+  ActiveProjectController(this._initial);
+
+  final String _initial;
+
+  static const settingKey = 'active_project';
+
+  @override
+  String build() => _initial;
+
+  Future<void> set(String id) async {
+    if (id == state) return;
+    state = id;
+    await ref.read(settingsRepositoryProvider).set(settingKey, id);
+  }
+}
 
 final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(databaseProvider)));
 final workspaceRepositoryProvider = Provider((ref) => WorkspaceRepository(ref.watch(databaseProvider)));
 final historyRepositoryProvider = Provider((ref) => HistoryRepository(ref.watch(databaseProvider)));
 final tabsRepositoryProvider = Provider((ref) => TabsRepository(ref.watch(databaseProvider)));
+final projectRepositoryProvider = Provider((ref) => ProjectRepository(ref.watch(databaseProvider)));
+
+final projectsProvider = StreamProvider<List<ProjectSummary>>((ref) => ref.watch(projectRepositoryProvider).watchAll());
+
+/// Tags used in the active project, most used first.
+final tagCountsProvider = StreamProvider<List<(String, int)>>(
+  (ref) => ref.watch(workspaceRepositoryProvider).watchTagCounts(ref.watch(projectIdProvider)),
+);
+
+/// Tags picked in the sidebar filter; requests with any of them are shown.
+class TagFilterController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(projectIdProvider); // a project switch clears the filter
+    return const {};
+  }
+
+  void toggle(String tag) => state = state.contains(tag) ? ({...state}..remove(tag)) : {...state, tag};
+
+  void clear() => state = const {};
+}
+
+final tagFilterProvider = NotifierProvider<TagFilterController, Set<String>>(TagFilterController.new);
 
 final executorProvider = Provider<RequestExecutor>((ref) {
   final executor = IoRequestExecutor();
@@ -29,6 +71,16 @@ final defaultSettingsProvider = Provider((ref) => const EffectiveSettings());
 
 final workspaceTreeProvider = StreamProvider<WorkspaceTree>(
   (ref) => ref.watch(workspaceRepositoryProvider).watchTree(ref.watch(projectIdProvider)),
+);
+
+/// The tree of any project, for pickers that can look into another project.
+final projectTreeProvider = StreamProvider.family<WorkspaceTree, String>(
+  (ref, projectId) => ref.watch(workspaceRepositoryProvider).watchTree(projectId),
+);
+
+/// Tags of every request in the active project, by request id.
+final requestTagsProvider = StreamProvider<Map<String, List<String>>>(
+  (ref) => ref.watch(workspaceRepositoryProvider).watchTagsByRequest(ref.watch(projectIdProvider)),
 );
 
 final historyProvider = StreamProvider<List<HistoryEntry>>((ref) => ref.watch(historyRepositoryProvider).watchRecent());

@@ -22,4 +22,5 @@ export 'src/model/request_spec.dart';
 export 'src/model/response.dart';
 export 'src/model/variable.dart';
 export 'src/util/ids.dart';
+export 'src/util/sort_keys.dart';
 export 'src/variables/variable_resolver.dart';

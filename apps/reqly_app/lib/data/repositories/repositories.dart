@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:reqly_core/reqly_core.dart';
+import 'package:reqly_core/reqly_core.dart' hide Variable;
 
 import '../db/database.dart';
 
@@ -67,7 +67,110 @@ class WorkspaceTree {
   }
 }
 
-/// Projects, folders and saved requests.
+/// Tag rules: lower-case, 1–24 characters of letters, digits, `-` and `_`.
+abstract final class TagRules {
+  static final RegExp _valid = RegExp(r'^[a-z0-9_-]{1,24}$');
+
+  /// The stored form of [raw], or null when it is not a valid tag.
+  static String? normalize(String raw) {
+    final t = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '-');
+    return _valid.hasMatch(t) ? t : null;
+  }
+
+  /// Normalized, de-duplicated, in input order.
+  static List<String> clean(Iterable<String> raw) {
+    final out = <String>[];
+    for (final r in raw) {
+      final t = normalize(r);
+      if (t != null && !out.contains(t)) out.add(t);
+    }
+    return out;
+  }
+}
+
+/// A project with what it holds, for the switcher and manage dialog.
+class ProjectSummary {
+  const ProjectSummary(this.project, {required this.folders, required this.requests});
+
+  final Project project;
+  final int folders;
+  final int requests;
+}
+
+/// Projects: list, create, rename, delete.
+class ProjectRepository {
+  ProjectRepository(this._db);
+
+  final AppDatabase _db;
+
+  Stream<List<ProjectSummary>> watchAll() {
+    final query = _db.customSelect(
+      'SELECT p.*, '
+      '(SELECT COUNT(*) FROM collections c WHERE c.project_id = p.id) AS folder_count, '
+      '(SELECT COUNT(*) FROM requests r WHERE r.project_id = p.id) AS request_count '
+      'FROM projects p ORDER BY p.sort_key, p.created_at',
+      readsFrom: {_db.projects, _db.collections, _db.requests},
+    );
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          ProjectSummary(
+            _db.projects.map(r.data),
+            folders: r.read<int>('folder_count'),
+            requests: r.read<int>('request_count'),
+          ),
+      ],
+    );
+  }
+
+  Future<Project?> get(String id) => (_db.select(_db.projects)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<String> create(String name) async {
+    final last =
+        await (_db.select(_db.projects)
+              ..orderBy([(t) => OrderingTerm.desc(t.sortKey)])
+              ..limit(1))
+            .getSingleOrNull();
+    final id = newId();
+    final now = _now();
+    await _db
+        .into(_db.projects)
+        .insert(
+          ProjectsCompanion.insert(
+            id: id,
+            name: name,
+            sortKey: Value(SortKeys.between(last?.sortKey, null)),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  Future<void> rename(String id, String name) => (_db.update(
+    _db.projects,
+  )..where((t) => t.id.equals(id))).write(ProjectsCompanion(name: Value(name), updatedAt: Value(_now())));
+
+  /// Deletes the project with its folders, requests and tags. Refuses to
+  /// delete the last project. Returns the ids of the deleted requests.
+  Future<Set<String>> delete(String id) => _db.transaction(() async {
+    final count = await _db.projects.count().getSingle();
+    if (count <= 1) throw StateError('The last project cannot be deleted.');
+    final reqs = await (_db.select(_db.requests)..where((t) => t.projectId.equals(id))).get();
+    await (_db.delete(_db.projects)..where((t) => t.id.equals(id))).go();
+    return {for (final r in reqs) r.id};
+  });
+}
+
+/// A deleted request, kept so the delete can be undone.
+class DeletedRequest {
+  const DeletedRequest(this.row, this.tags);
+
+  final Request row;
+  final List<String> tags;
+}
+
+/// Folders and saved requests within projects.
 class WorkspaceRepository {
   WorkspaceRepository(this._db);
 
@@ -121,40 +224,203 @@ class WorkspaceRepository {
     return WorkspaceTree(projectId, build(null, {}), reqsByFolder[null] ?? const []);
   }
 
-  Future<String> createFolder(String projectId, String name, {String? parentId}) async {
-    final id = newId();
-    final now = _now();
-    await _db
-        .into(_db.collections)
-        .insert(
-          CollectionsCompanion.insert(
-            id: id,
-            projectId: projectId,
-            parentId: Value(parentId),
-            name: name,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    return id;
+  // ---- ordering helpers ----
+
+  Future<List<Collection>> _folderSiblings(String projectId, String? parentId) =>
+      (_db.select(_db.collections)
+            ..where(
+              (t) =>
+                  t.projectId.equals(projectId) &
+                  (parentId == null ? t.parentId.isNull() : t.parentId.equals(parentId)),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.name)]))
+          .get();
+
+  Future<List<Request>> _requestSiblings(String projectId, String? collectionId) =>
+      (_db.select(_db.requests)
+            ..where(
+              (t) =>
+                  t.projectId.equals(projectId) &
+                  (collectionId == null ? t.collectionId.isNull() : t.collectionId.equals(collectionId)),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.createdAt)]))
+          .get();
+
+  /// A key that places an item at [index] among [keys] (which exclude the item
+  /// itself). Null index means the end. Equal neighbouring keys (rows from
+  /// schema v1 all have 'm') are spread out first via [respread].
+  static Future<String> _keyAt(List<String> keys, int? index, Future<List<String>> Function() respread) async {
+    var ks = keys;
+    for (var i = 1; i < ks.length; i++) {
+      if (ks[i - 1].compareTo(ks[i]) >= 0) {
+        ks = await respread();
+        break;
+      }
+    }
+    final at = (index ?? ks.length).clamp(0, ks.length);
+    return SortKeys.between(at == 0 ? null : ks[at - 1], at == ks.length ? null : ks[at]);
   }
+
+  /// Rewrites the keys of folder siblings in their current order.
+  Future<List<String>> _respreadFolders(List<Collection> siblings) async {
+    final keys = SortKeys.sequence(siblings.length);
+    for (var i = 0; i < siblings.length; i++) {
+      await (_db.update(
+        _db.collections,
+      )..where((t) => t.id.equals(siblings[i].id))).write(CollectionsCompanion(sortKey: Value(keys[i])));
+    }
+    return keys;
+  }
+
+  Future<List<String>> _respreadRequests(List<Request> siblings) async {
+    final keys = SortKeys.sequence(siblings.length);
+    for (var i = 0; i < siblings.length; i++) {
+      await (_db.update(
+        _db.requests,
+      )..where((t) => t.id.equals(siblings[i].id))).write(RequestsCompanion(sortKey: Value(keys[i])));
+    }
+    return keys;
+  }
+
+  Future<String> _folderKey(String projectId, String? parentId, int? index, {String? excluding}) async {
+    final sibs = (await _folderSiblings(projectId, parentId)).where((c) => c.id != excluding).toList();
+    return _keyAt([for (final c in sibs) c.sortKey], index, () => _respreadFolders(sibs));
+  }
+
+  Future<String> _requestKey(String projectId, String? collectionId, int? index, {String? excluding}) async {
+    final sibs = (await _requestSiblings(projectId, collectionId)).where((r) => r.id != excluding).toList();
+    return _keyAt([for (final r in sibs) r.sortKey], index, () => _respreadRequests(sibs));
+  }
+
+  // ---- folders ----
+
+  Future<Collection?> folder(String id) =>
+      (_db.select(_db.collections)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  /// Creates a folder at [index] among its siblings (default: last).
+  Future<String> createFolder(String projectId, String name, {String? parentId, int? index}) =>
+      _db.transaction(() async {
+        final id = newId();
+        final now = _now();
+        await _db
+            .into(_db.collections)
+            .insert(
+              CollectionsCompanion.insert(
+                id: id,
+                projectId: projectId,
+                parentId: Value(parentId),
+                name: name,
+                sortKey: Value(await _folderKey(projectId, parentId, index)),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        return id;
+      });
 
   Future<void> renameFolder(String id, String name) => (_db.update(
     _db.collections,
   )..where((t) => t.id.equals(id))).write(CollectionsCompanion(name: Value(name), updatedAt: Value(_now())));
 
-  Future<void> deleteFolder(String id) => (_db.delete(_db.collections)..where((t) => t.id.equals(id))).go();
+  /// Deletes a folder with everything inside. Returns the ids of the requests
+  /// that went with it, so their open tabs can be detached.
+  Future<Set<String>> deleteFolder(String id) => _db.transaction(() async {
+    final ids = await _subtree(id);
+    final reqs = await (_db.select(_db.requests)..where((t) => t.collectionId.isIn(ids))).get();
+    await (_db.delete(_db.collections)..where((t) => t.id.equals(id))).go();
+    return {for (final r in reqs) r.id};
+  });
 
-  /// Inserts or updates [spec] as a saved request. Returns the stored spec.
-  Future<RequestSpec> saveRequest(String projectId, RequestSpec spec) async {
+  /// Ids of [id] and every folder below it.
+  Future<Set<String>> _subtree(String id) async {
+    final out = <String>{id};
+    var frontier = [id];
+    while (frontier.isNotEmpty) {
+      final kids = await (_db.select(_db.collections)..where((t) => t.parentId.isIn(frontier))).get();
+      frontier = [
+        for (final k in kids)
+          if (out.add(k.id)) k.id,
+      ];
+    }
+    return out;
+  }
+
+  /// Whether [folderId] may be moved into [parentId]: not into itself or a
+  /// folder below it.
+  Future<bool> canMoveFolder(String folderId, String? parentId) async =>
+      parentId == null || !(await _subtree(folderId)).contains(parentId);
+
+  /// Moves a folder (with everything inside) to [parentId] in [projectId], at
+  /// [index] among the folders there. Throws [ArgumentError] on a cycle.
+  Future<void> moveFolder(String id, {required String projectId, String? parentId, int? index}) =>
+      _db.transaction(() async {
+        final ids = await _subtree(id);
+        if (parentId != null && ids.contains(parentId)) {
+          throw ArgumentError('A folder cannot be moved into itself.');
+        }
+        final key = await _folderKey(projectId, parentId, index, excluding: id);
+        await (_db.update(_db.collections)..where((t) => t.id.equals(id))).write(
+          CollectionsCompanion(parentId: Value(parentId), sortKey: Value(key), updatedAt: Value(_now())),
+        );
+        // Moving to another project takes every folder and request inside.
+        await (_db.update(
+          _db.collections,
+        )..where((t) => t.id.isIn(ids))).write(CollectionsCompanion(projectId: Value(projectId)));
+        await (_db.update(
+          _db.requests,
+        )..where((t) => t.collectionId.isIn(ids))).write(RequestsCompanion(projectId: Value(projectId)));
+      });
+
+  /// Copies a folder with its subfolders, requests, tags and auth, and puts
+  /// the copy right after the original. Returns the copy's id.
+  Future<String> duplicateFolder(String id) => _db.transaction(() async {
+    final src = await folder(id);
+    if (src == null) throw ArgumentError('No folder $id');
+    final sibs = await _folderSiblings(src.projectId, src.parentId);
+    final at = sibs.indexWhere((c) => c.id == id);
+    final key = await _folderKey(src.projectId, src.parentId, at + 1);
+    return _copyFolder(src, parentId: src.parentId, name: '${src.name} copy', sortKey: key);
+  });
+
+  Future<String> _copyFolder(Collection src, {String? parentId, required String name, required String sortKey}) async {
+    final id = newId();
+    final now = _now();
+    await _db
+        .into(_db.collections)
+        .insert(
+          src.copyWith(id: id, parentId: Value(parentId), name: name, sortKey: sortKey, createdAt: now, updatedAt: now),
+        );
+    for (final r in await _requestSiblings(src.projectId, src.id)) {
+      await _copyRequest(r, collectionId: id, name: r.name, sortKey: r.sortKey);
+    }
+    for (final f in await _folderSiblings(src.projectId, src.id)) {
+      await _copyFolder(f, parentId: id, name: f.name, sortKey: f.sortKey);
+    }
+    return id;
+  }
+
+  // ---- requests ----
+
+  Future<Request?> requestRow(String id) => (_db.select(_db.requests)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  /// Inserts or updates [spec] as a saved request. A new request goes last in
+  /// its folder in [projectId]; an existing one keeps its project and place
+  /// unless its folder changed. Tags are cleaned and copied to `request_tags`.
+  /// Returns the stored spec.
+  Future<RequestSpec> saveRequest(String projectId, RequestSpec spec) => _db.transaction(() async {
     final now = DateTime.now().toUtc();
-    final stored = spec.copyWith(updatedAt: now);
+    final stored = spec.copyWith(updatedAt: now, tags: TagRules.clean(spec.tags));
+    final existing = await requestRow(stored.id);
+    final project = existing?.projectId ?? projectId;
+    final key = existing != null && existing.collectionId == stored.collectionId
+        ? existing.sortKey
+        : await _requestKey(project, stored.collectionId, null, excluding: stored.id);
     await _db
         .into(_db.requests)
         .insertOnConflictUpdate(
           RequestsCompanion.insert(
             id: stored.id,
-            projectId: projectId,
+            projectId: project,
             collectionId: Value(stored.collectionId),
             name: stored.name,
             method: stored.method.label,
@@ -163,26 +429,165 @@ class WorkspaceRepository {
             // this request. Environment secrets never reach the spec.
             specJson: jsonEncode(stored.toJson(includeSecrets: true)),
             favorite: Value(stored.favorite),
+            sortKey: Value(key),
             createdAt: stored.createdAt.millisecondsSinceEpoch,
             updatedAt: now.millisecondsSinceEpoch,
           ),
         );
+    await _writeTags(stored.id, stored.tags);
     return stored;
+  });
+
+  Future<void> _writeTags(String requestId, List<String> tags) async {
+    await (_db.delete(_db.requestTags)..where((t) => t.requestId.equals(requestId))).go();
+    for (final t in tags) {
+      await _db.into(_db.requestTags).insert(RequestTagsCompanion.insert(requestId: requestId, tag: t));
+    }
   }
 
   Future<RequestSpec?> loadRequest(String id) async {
-    final row = await (_db.select(_db.requests)..where((t) => t.id.equals(id))).getSingleOrNull();
+    final row = await requestRow(id);
     return row == null ? null : specOf(row);
   }
 
-  Future<void> deleteRequest(String id) => (_db.delete(_db.requests)..where((t) => t.id.equals(id))).go();
+  /// Deletes a request and returns what [restoreRequest] needs to undo it.
+  Future<DeletedRequest?> deleteRequest(String id) => _db.transaction(() async {
+    final row = await requestRow(id);
+    if (row == null) return null;
+    final tags = await tagsOf(id);
+    await (_db.delete(_db.requests)..where((t) => t.id.equals(id))).go();
+    return DeletedRequest(row, tags);
+  });
+
+  /// Puts back a request removed by [deleteRequest]. If its folder or project
+  /// is gone too, it goes to the project root (or is dropped with no project).
+  Future<void> restoreRequest(DeletedRequest deleted) => _db.transaction(() async {
+    var row = deleted.row;
+    final project = await (_db.select(_db.projects)..where((t) => t.id.equals(row.projectId))).getSingleOrNull();
+    if (project == null) return;
+    if (row.collectionId != null && await folder(row.collectionId!) == null) {
+      row = row.copyWith(collectionId: const Value(null));
+    }
+    await _db.into(_db.requests).insertOnConflictUpdate(row);
+    await _writeTags(row.id, deleted.tags);
+  });
 
   Future<void> renameRequest(String id, String name) async {
-    final spec = await loadRequest(id);
-    if (spec == null) return;
-    final row = await (_db.select(_db.requests)..where((t) => t.id.equals(id))).getSingle();
-    await saveRequest(row.projectId, spec.copyWith(name: name));
+    final row = await requestRow(id);
+    if (row == null) return;
+    await saveRequest(row.projectId, specOf(row).copyWith(name: name));
   }
+
+  /// Moves a request to [collectionId] in [projectId], at [index] among the
+  /// requests there (default: last).
+  Future<void> moveRequest(String id, {required String projectId, String? collectionId, int? index}) =>
+      _db.transaction(() async {
+        final row = await requestRow(id);
+        if (row == null) return;
+        final key = await _requestKey(projectId, collectionId, index, excluding: id);
+        final spec = specOf(row).copyWith(collectionId: collectionId, clearCollection: collectionId == null);
+        await (_db.update(_db.requests)..where((t) => t.id.equals(id))).write(
+          RequestsCompanion(
+            projectId: Value(projectId),
+            collectionId: Value(collectionId),
+            sortKey: Value(key),
+            specJson: Value(jsonEncode(spec.toJson(includeSecrets: true))),
+            updatedAt: Value(_now()),
+          ),
+        );
+      });
+
+  /// Copies a request as "<name> copy" right after the original. Returns the
+  /// copy's spec.
+  Future<RequestSpec> duplicateRequest(String id) => _db.transaction(() async {
+    final row = await requestRow(id);
+    if (row == null) throw ArgumentError('No request $id');
+    final sibs = await _requestSiblings(row.projectId, row.collectionId);
+    final at = sibs.indexWhere((r) => r.id == id);
+    final key = await _requestKey(row.projectId, row.collectionId, at + 1);
+    final copyId = await _copyRequest(row, collectionId: row.collectionId, name: '${row.name} copy', sortKey: key);
+    return (await loadRequest(copyId))!;
+  });
+
+  Future<String> _copyRequest(
+    Request row, {
+    String? collectionId,
+    required String name,
+    required String sortKey,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final spec = specOf(row).copyWith(
+      id: newId(),
+      name: name,
+      collectionId: collectionId,
+      clearCollection: collectionId == null,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _db
+        .into(_db.requests)
+        .insert(
+          row.copyWith(
+            id: spec.id,
+            name: name,
+            collectionId: Value(collectionId),
+            specJson: jsonEncode(spec.toJson(includeSecrets: true)),
+            sortKey: sortKey,
+            createdAt: now.millisecondsSinceEpoch,
+            updatedAt: now.millisecondsSinceEpoch,
+          ),
+        );
+    await _writeTags(spec.id, spec.tags);
+    return spec.id;
+  }
+
+  // ---- tags ----
+
+  Future<List<String>> tagsOf(String requestId) async => [
+    for (final r in await (_db.select(_db.requestTags)..where((t) => t.requestId.equals(requestId))).get()) r.tag,
+  ];
+
+  /// Replaces a saved request's tags, in the table and in its stored spec.
+  Future<List<String>> setTags(String requestId, Iterable<String> tags) => _db.transaction(() async {
+    final row = await requestRow(requestId);
+    final clean = TagRules.clean(tags);
+    if (row == null) return clean;
+    final spec = specOf(row).copyWith(tags: clean);
+    await (_db.update(_db.requests)..where((t) => t.id.equals(requestId))).write(
+      RequestsCompanion(specJson: Value(jsonEncode(spec.toJson(includeSecrets: true)))),
+    );
+    await _writeTags(requestId, clean);
+    return clean;
+  });
+
+  /// Every tag used in [projectId] with how many requests carry it, most used
+  /// first.
+  Stream<List<(String, int)>> watchTagCounts(String projectId) => _db
+      .customSelect(
+        'SELECT t.tag AS tag, COUNT(*) AS n FROM request_tags t JOIN requests r ON r.id = t.request_id '
+        'WHERE r.project_id = ? GROUP BY t.tag ORDER BY n DESC, t.tag',
+        variables: [Variable.withString(projectId)],
+        readsFrom: {_db.requestTags, _db.requests},
+      )
+      .watch()
+      .map((rows) => [for (final r in rows) (r.read<String>('tag'), r.read<int>('n'))]);
+
+  /// Tags of every request in [projectId], by request id.
+  Stream<Map<String, List<String>>> watchTagsByRequest(String projectId) => _db
+      .customSelect(
+        'SELECT t.request_id AS id, t.tag AS tag FROM request_tags t JOIN requests r ON r.id = t.request_id '
+        'WHERE r.project_id = ? ORDER BY t.rowid',
+        variables: [Variable.withString(projectId)],
+        readsFrom: {_db.requestTags, _db.requests},
+      )
+      .watch()
+      .map((rows) {
+        final out = <String, List<String>>{};
+        for (final r in rows) {
+          out.putIfAbsent(r.read<String>('id'), () => []).add(r.read<String>('tag'));
+        }
+        return out;
+      });
 
   static RequestSpec specOf(Request row) => RequestSpec.fromJson(_decode(row.specJson));
 
@@ -191,7 +596,7 @@ class WorkspaceRepository {
     var id = collectionId;
     final seen = <String>{};
     while (id != null && seen.add(id)) {
-      final row = await (_db.select(_db.collections)..where((t) => t.id.equals(id!))).getSingleOrNull();
+      final row = await folder(id);
       if (row == null) return null;
       if (row.authJson != null) {
         final auth = AuthConfig.fromJson(_decode(row.authJson!));

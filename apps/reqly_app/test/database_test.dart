@@ -5,7 +5,7 @@ import 'package:reqly_core/reqly_core.dart';
 import 'helpers.dart';
 
 void main() {
-  test('schema v1 creates every table and index', () async {
+  test('schema creates every table and index', () async {
     final db = memoryDb();
     addTearDown(db.close);
     final tables = await db.customSelect("SELECT name FROM sqlite_master WHERE type IN ('table','index')").get();
@@ -21,6 +21,8 @@ void main() {
         'history_entries',
         'app_settings',
         'open_tabs',
+        'request_tags',
+        'idx_request_tags_tag',
         'idx_requests_collection',
         'idx_history_created',
       ]),

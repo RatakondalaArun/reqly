@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../workspace/workspace_actions.dart';
 import 'request_actions.dart';
 
 List<RqKvRow> toRows(List<KeyValue> list) => [
@@ -59,6 +61,19 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _UrlBar(tab: tab, isKnown: isKnown),
+          if (!tab.isQuick)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(RqSpace.l, 0, RqSpace.l, RqSpace.m),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: RqTagInput(
+                  tags: spec.tags,
+                  suggestions: ref.watch(tagCountsProvider).value ?? const [],
+                  normalize: TagRules.normalize,
+                  onChanged: (tags) => WorkspaceActions.setTags(ref, tab.savedRequestId!, tags),
+                ),
+              ),
+            ),
           if (spec.settings.verifyTls == false)
             RqBanner(
               icon: Icons.lock_open,

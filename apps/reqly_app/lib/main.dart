@@ -22,14 +22,18 @@ Future<void> main() async {
       native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
     ),
   );
-  final projectId = await WorkspaceRepository(db).ensureDefaultProject();
+  final fallbackProject = await WorkspaceRepository(db).ensureDefaultProject();
+  final storedProject = await SettingsRepository(db).get(ActiveProjectController.settingKey);
+  final projectId = storedProject != null && await ProjectRepository(db).get(storedProject) != null
+      ? storedProject
+      : fallbackProject;
   final theme = ThemeModeController.parse(await SettingsRepository(db).get(ThemeModeController.settingKey));
   final restored = await TabsRepository(db).load();
 
   final container = ProviderContainer(
     overrides: [
       databaseProvider.overrideWithValue(db),
-      projectIdProvider.overrideWithValue(projectId),
+      projectIdProvider.overrideWith(() => ActiveProjectController(projectId)),
       themeModeProvider.overrideWith(() => ThemeModeController(theme)),
       tabsProvider.overrideWith(() => TabsController(restored)),
       nativeTitlebarProvider.overrideWith(() => NativeTitlebarController(titlebar)),

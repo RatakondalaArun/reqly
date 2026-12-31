@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
+import '../workspace/folder_picker.dart';
 
 class SaveChoice {
-  const SaveChoice(this.name, this.folderId, this.newFolderName);
+  const SaveChoice(this.name, this.folderId, this.newFolderName, {this.tags = const []});
 
   final String name;
+  final List<String> tags;
 
   /// Target folder, or the parent of the new folder. Null is the root.
   final String? folderId;
@@ -17,16 +20,21 @@ class SaveChoice {
 
 /// Name and folder picker for saving a request.
 class SaveDialog extends ConsumerStatefulWidget {
-  const SaveDialog({super.key, this.initialName = '', this.initialFolderId});
+  const SaveDialog({super.key, this.initialName = '', this.initialFolderId, this.initialTags = const []});
 
   final String initialName;
   final String? initialFolderId;
+  final List<String> initialTags;
 
-  static Future<SaveChoice?> show(BuildContext context, {String initialName = '', String? initialFolderId}) =>
-      showDialog<SaveChoice>(
-        context: context,
-        builder: (_) => SaveDialog(initialName: initialName, initialFolderId: initialFolderId),
-      );
+  static Future<SaveChoice?> show(
+    BuildContext context, {
+    String initialName = '',
+    String? initialFolderId,
+    List<String> initialTags = const [],
+  }) => showDialog<SaveChoice>(
+    context: context,
+    builder: (_) => SaveDialog(initialName: initialName, initialFolderId: initialFolderId, initialTags: initialTags),
+  );
 
   @override
   ConsumerState<SaveDialog> createState() => _SaveDialogState();
@@ -36,6 +44,7 @@ class _SaveDialogState extends ConsumerState<SaveDialog> {
   late final _name = TextEditingController(text: widget.initialName);
   final _newFolder = TextEditingController();
   late String? _folder = widget.initialFolderId;
+  late List<String> _tags = widget.initialTags;
   bool _creating = false;
 
   @override
@@ -49,48 +58,16 @@ class _SaveDialogState extends ConsumerState<SaveDialog> {
 
   void _submit() {
     if (!_valid) return;
-    Navigator.of(context).pop(SaveChoice(_name.text.trim(), _folder, _creating ? _newFolder.text.trim() : null));
+    Navigator.of(
+      context,
+    ).pop(SaveChoice(_name.text.trim(), _folder, _creating ? _newFolder.text.trim() : null, tags: _tags));
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = RqColors.of(context);
     final t = RqText.of(context);
-    final tree = ref.watch(workspaceTreeProvider).value;
-    final folders = tree?.flatFolders ?? const [];
-
-    Widget folderRow(String? id, String label, int depth, IconData icon) {
-      final selected = _folder == id;
-      return Semantics(
-        selected: selected,
-        button: true,
-        label: label,
-        child: GestureDetector(
-          onTap: () => setState(() => _folder = id),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Container(
-              height: 30,
-              padding: EdgeInsets.only(left: RqSpace.m + depth * 14.0, right: RqSpace.m),
-              decoration: BoxDecoration(
-                color: selected ? c.accentSoft : Colors.transparent,
-                borderRadius: RqRadius.mAll,
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, size: 15, color: selected ? c.accent : c.muted),
-                  const SizedBox(width: RqSpace.s),
-                  Expanded(
-                    child: Text(label, style: t.body.copyWith(color: selected ? c.text : c.muted)),
-                  ),
-                  if (selected) Icon(Icons.check, size: 14, color: c.accent),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    final projectId = ref.watch(projectIdProvider);
+    final folders = ref.watch(projectTreeProvider(projectId)).value?.flatFolders ?? const [];
 
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.enter): _submit},
@@ -141,19 +118,15 @@ class _SaveDialogState extends ConsumerState<SaveDialog> {
               ),
               const SizedBox(height: RqSpace.s),
             ],
-            Container(
-              height: 220,
-              decoration: BoxDecoration(
-                border: Border.all(color: c.line),
-                borderRadius: RqRadius.lAll,
-              ),
-              child: ListView(
-                padding: const EdgeInsets.all(RqSpace.xs),
-                children: [
-                  folderRow(null, tree == null ? 'Workspace' : 'Workspace (top level)', 0, Icons.workspaces_outline),
-                  for (final (f, depth) in folders) folderRow(f.id, f.name, depth + 1, Icons.folder_outlined),
-                ],
-              ),
+            FolderPicker(projectId: projectId, selected: _folder, onChanged: (f) => setState(() => _folder = f)),
+            const SizedBox(height: RqSpace.xl),
+            const RqSectionLabel('Tags'),
+            const SizedBox(height: RqSpace.s),
+            RqTagInput(
+              tags: _tags,
+              suggestions: ref.watch(tagCountsProvider).value ?? const [],
+              normalize: TagRules.normalize,
+              onChanged: (v) => setState(() => _tags = v),
             ),
           ],
         ),
