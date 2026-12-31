@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,40 +194,4 @@ void main() {
     expect(c.read(projectIdProvider), project);
     expect(find.byTooltip('Delete My workspace'), findsNothing, reason: 'last project');
   });
-}
-
-/// Runs a database call started inside the test's fake-async zone, pumping
-/// until it finishes. Calling the database from `runAsync` while the app's
-/// stream queries are live can deadlock.
-Future<T> db0<T>(WidgetTester tester, Future<T> Function() body) async {
-  T? value;
-  Object? error;
-  var done = false;
-  unawaited(
-    body().then(
-      (v) {
-        value = v;
-        done = true;
-      },
-      onError: (Object e) {
-        error = e;
-        done = true;
-      },
-    ),
-  );
-  for (var i = 0; i < 200 && !done; i++) {
-    await tester.pump(const Duration(milliseconds: 10));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
-  }
-  if (error != null) throw error!;
-  if (!done) throw StateError('database call did not finish');
-  return value as T;
-}
-
-/// pumpAndSettle with a cap, so repeating timers cannot hang a test.
-Future<void> settle(WidgetTester tester) async {
-  for (var i = 0; i < 20; i++) {
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-  }
 }

@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/repositories.dart';
+import 'package:reqly_app/data/secrets/secret_store.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -47,6 +50,7 @@ Future<ProviderContainer> testContainer(
   AppDatabase db,
   FakeExecutor executor, {
   List<StoredTab> restored = const [],
+  SecretStore? secrets,
 }) async {
   final projectId = await WorkspaceRepository(db).ensureDefaultProject();
   return ProviderContainer(
@@ -55,6 +59,43 @@ Future<ProviderContainer> testContainer(
       projectIdProvider.overrideWith(() => ActiveProjectController(projectId)),
       executorProvider.overrideWithValue(executor),
       tabsProvider.overrideWith(() => TabsController(restored)),
+      if (secrets != null) secretStoreProvider.overrideWithValue(secrets),
     ],
   );
+}
+
+/// Runs a database call started inside the test's fake-async zone, pumping
+/// until it finishes. Calling the database from `runAsync` while the app's
+/// stream queries are live can deadlock.
+Future<T> db0<T>(WidgetTester tester, Future<T> Function() body) async {
+  T? value;
+  Object? error;
+  var done = false;
+  unawaited(
+    body().then(
+      (v) {
+        value = v;
+        done = true;
+      },
+      onError: (Object e) {
+        error = e;
+        done = true;
+      },
+    ),
+  );
+  for (var i = 0; i < 200 && !done; i++) {
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+  }
+  if (error != null) throw error!;
+  if (!done) throw StateError('database call did not finish');
+  return value as T;
+}
+
+/// pumpAndSettle with a cap, so repeating timers cannot hang a test.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+  }
 }

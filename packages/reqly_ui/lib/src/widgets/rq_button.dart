@@ -81,7 +81,9 @@ class _RqButtonState extends State<RqButton> {
             padding: const EdgeInsets.only(right: RqSpace.s),
             child: Icon(widget.icon, size: 15, color: fg),
           ),
-        Text(widget.label, style: style),
+        Flexible(
+          child: Text(widget.label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         if (widget.shortcut != null) ...[
           const SizedBox(width: RqSpace.m),
           Text(widget.shortcut!, style: t.caption.copyWith(color: fg.withValues(alpha: 0.65))),

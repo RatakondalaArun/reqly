@@ -11,7 +11,7 @@ enum ScopeKind { local, environment, collection, global }
 /// One scope's enabled values.
 @immutable
 class VariableScope {
-  const VariableScope(this.kind, this.values, {this.label});
+  const VariableScope(this.kind, this.values, {this.label, this.secretNames = const {}, this.unavailable = const {}});
 
   /// Builds a scope from [variables], skipping disabled ones and blank keys.
   /// [secretValues] supplies values for secret variables by variable id.
@@ -22,13 +22,21 @@ class VariableScope {
     Map<String, String> secretValues = const {},
   }) {
     final values = <String, String>{};
+    final secrets = <String>{};
+    final unavailable = <String>{};
     for (final v in variables) {
-      if (!v.enabled || v.key.trim().isEmpty) continue;
+      final key = v.key.trim();
+      if (!v.enabled || key.isEmpty || values.containsKey(key)) continue;
       final value = v.secret ? (secretValues[v.id] ?? v.value) : v.value;
-      if (value == null) continue;
-      values.putIfAbsent(v.key.trim(), () => value);
+      if (value == null) {
+        // A secret whose value could not be read (keychain unavailable).
+        if (v.secret) unavailable.add(key);
+        continue;
+      }
+      values[key] = value;
+      if (v.secret) secrets.add(key);
     }
-    return VariableScope(kind, values, label: label);
+    return VariableScope(kind, values, label: label, secretNames: secrets, unavailable: unavailable);
   }
 
   final ScopeKind kind;
@@ -36,7 +44,31 @@ class VariableScope {
 
   /// For display: the environment or collection name.
   final String? label;
+
+  /// Names whose values are secret: mask them in the UI.
+  final Set<String> secretNames;
+
+  /// Secret names defined here whose values could not be read.
+  final Set<String> unavailable;
 }
+
+/// One definition of a name, for autocomplete and hover.
+@immutable
+class VariableEntry {
+  const VariableEntry(this.name, this.value, this.scope);
+
+  final String name;
+  final String value;
+  final VariableScope scope;
+
+  bool get secret => scope.secretNames.contains(name);
+
+  /// The value for display: secrets as `••••` and the last 4 characters.
+  String get shown => secret ? maskSecret(value) : value;
+}
+
+/// `••••` plus the last 4 characters (or just `••••` for short values).
+String maskSecret(String value) => value.length <= 8 ? '••••' : '•••• ${value.substring(value.length - 4)}';
 
 /// Where a resolved name came from.
 @immutable
@@ -62,10 +94,11 @@ class Resolved {
 
 /// Ordered scopes: Local > Environment > Collection (nearest folder first) > Global.
 class VariableScopeChain {
+  /// Scopes of one kind keep their given order (for folders: nearest first).
   VariableScopeChain(List<VariableScope> scopes)
-    : scopes = List<VariableScope>.unmodifiable(
-        <VariableScope>[...scopes]..sort((a, b) => a.kind.index.compareTo(b.kind.index)),
-      );
+    : scopes = List<VariableScope>.unmodifiable([
+        for (final kind in ScopeKind.values) ...scopes.where((s) => s.kind == kind),
+      ]);
 
   /// A chain with no scopes. Only dynamic values resolve.
   static final VariableScopeChain empty = VariableScopeChain(const []);
@@ -107,6 +140,27 @@ class VariableScopeChain {
 
   /// All names defined in any scope, for autocomplete.
   Set<String> get names => {for (final s in scopes) ...s.values.keys};
+
+  /// Every definition of [name], winner first. Empty when undefined.
+  List<VariableEntry> explain(String name) => [
+    for (final s in scopes)
+      if (s.values[name] case final v?) VariableEntry(name, v, s),
+  ];
+
+  /// The winning definition of every name, sorted by name, for autocomplete.
+  List<VariableEntry> get entries {
+    final seen = <String, VariableEntry>{};
+    for (final s in scopes) {
+      for (final MapEntry(:key, :value) in s.values.entries) {
+        seen.putIfAbsent(key, () => VariableEntry(key, value, s));
+      }
+    }
+    return seen.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// Whether [name] is a secret defined somewhere whose value could not be
+  /// read, and no scope supplies a value for it.
+  bool isUnavailableSecret(String name) => lookup(name) == null && scopes.any((s) => s.unavailable.contains(name));
 
   static String? _dynamic(String name) => switch (name) {
     r'$uuid' || r'$guid' => newRandomUuid(),

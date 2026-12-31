@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly · Phase 4 screens</title>
+<style>
+  :root {
+    --bg:#F3F4F6; --panel:#FFFFFF; --raised:#F6F7F9; --line:#E3E6EA; --lineStrong:#CDD2D9;
+    --text:#14171B; --muted:#59616C; --faint:#8A929C; --accent:#3550D8; --accentSoft:rgba(53,80,216,.10);
+    --get:#15803D; --post:#B45309; --put:#1D4ED8; --del:#B91C1C; --danger:#B91C1C;
+    --mono:"JetBrains Mono",ui-monospace,Menlo,monospace; --ui:Inter,-apple-system,system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:#E9EBEF; font:13px/1.45 var(--ui); color:var(--text); }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { color:var(--muted); margin:0 0 28px; max-width:820px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:28px; align-items:start; }
+  .frame { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+           box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06); }
+  .frame.wide { grid-column:1/-1; }
+  .cap { padding:12px 16px; border-top:1px solid var(--line); background:var(--raised); }
+  .cap b { display:block; font-size:13px; }
+  .cap span { color:var(--muted); font-size:12px; }
+  .sidebar { background:var(--bg); width:100%; min-height:420px; padding:10px; position:relative; }
+  .seg { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:2px; margin-bottom:10px; }
+  .seg div { flex:1; text-align:center; padding:4px; border-radius:6px; color:var(--muted); }
+  .seg .on { background:var(--bg); color:var(--text); font-weight:500; box-shadow:0 0 0 1px var(--line) inset; }
+  .phead { display:flex; align-items:center; gap:6px; padding:4px 4px 8px; }
+  .switch { display:flex; align-items:center; gap:6px; padding:3px 8px; border-radius:6px; font-weight:600; flex:1; min-width:0; }
+  .switch:hover, .switch.open { background:var(--panel); box-shadow:0 0 0 1px var(--line) inset; }
+  .switch .dot { width:16px; height:16px; border-radius:4px; background:var(--accent); color:#fff; font-size:10px;
+                 display:grid; place-items:center; flex:none; }
+  .ib { width:24px; height:24px; border-radius:6px; display:grid; place-items:center; color:var(--muted); flex:none; }
+  .ib.on { background:var(--accentSoft); color:var(--accent); }
+  .row { display:flex; align-items:center; gap:6px; height:28px; padding:0 6px; border-radius:6px; position:relative; white-space:nowrap; }
+  .row:hover { background:rgba(0,0,0,.035); }
+  .row.sel { background:var(--accentSoft); }
+  .row .chev { width:12px; color:var(--faint); font-size:10px; }
+  .row .ico { color:var(--muted); }
+  .row .name { overflow:hidden; text-overflow:ellipsis; }
+  .m { font:600 10.5px var(--mono); width:34px; flex:none; }
+  .GET { color:var(--get); } .POST { color:var(--post); } .PUT { color:var(--put); } .DELETE { color:var(--del); }
+  .tag { font-size:10.5px; line-height:16px; padding:0 6px; border-radius:8px; background:var(--raised);
+         border:1px solid var(--line); color:var(--muted); flex:none; }
+  .tag.c1 { background:#EEF2FF; border-color:#D9E0FF; color:#3550D8; }
+  .tag.c2 { background:#ECFDF3; border-color:#CBEFD9; color:#15803D; }
+  .tag.c3 { background:#FFF7ED; border-color:#FBE3C6; color:#B45309; }
+  .tag .x { margin-left:4px; color:inherit; opacity:.6; }
+  .menu { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px;
+          box-shadow:0 8px 28px rgba(0,0,0,.14); min-width:210px; z-index:3; }
+  .mi { display:flex; align-items:center; gap:8px; height:28px; padding:0 8px; border-radius:5px; }
+  .mi:hover, .mi.hl { background:var(--accentSoft); }
+  .mi .k { margin-left:auto; color:var(--faint); font-size:11px; }
+  .mi.danger { color:var(--danger); }
+  .sep { height:1px; background:var(--line); margin:4px 2px; }
+  .mlabel { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); padding:6px 8px 2px; text-transform:uppercase; }
+  .rename { flex:1; height:22px; border:1px solid var(--accent); border-radius:4px; background:var(--panel);
+            font:13px var(--ui); padding:0 6px; box-shadow:0 0 0 3px var(--accentSoft); }
+  .dropline { position:absolute; left:28px; right:6px; height:2px; background:var(--accent); border-radius:1px; }
+  .dropline::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border:2px solid var(--accent);
+                      border-radius:50%; background:var(--panel); box-sizing:border-box; }
+  .row.drop { background:var(--accentSoft); box-shadow:0 0 0 1.5px var(--accent) inset; }
+  .ghost { position:absolute; display:flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px;
+           background:var(--panel); border:1px solid var(--lineStrong); box-shadow:0 10px 24px rgba(0,0,0,.16);
+           transform:rotate(-1.5deg); opacity:.95; z-index:4; }
+  .row.lifted { opacity:.35; }
+  .toast { position:absolute; left:10px; right:10px; bottom:10px; background:#14171B; color:#fff; border-radius:8px;
+           padding:8px 10px; display:flex; align-items:center; gap:8px; font-size:12.5px; }
+  .toast a { margin-left:auto; color:#A9B8FF; font-weight:600; }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; padding:0 4px 8px; align-items:center; }
+  .filters .clear { color:var(--accent); font-size:12px; margin-left:auto; }
+  /* dialog */
+  .scrim { background:rgba(20,23,27,.28); padding:36px 28px; min-height:420px; }
+  .dialog { background:var(--panel); border-radius:12px; box-shadow:0 16px 48px rgba(0,0,0,.2); max-width:460px; margin:auto; }
+  .dialog h3 { margin:0; font-size:15px; padding:16px 18px 6px; }
+  .dialog .sub { color:var(--muted); padding:0 18px 12px; font-size:12.5px; }
+  .plist { border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .prow { display:flex; align-items:center; gap:10px; white-space:nowrap; padding:9px 18px; border-bottom:1px solid var(--line); }
+  .prow:last-child { border-bottom:0; }
+  .prow .cnt { color:var(--faint); font-size:12px; margin-left:auto; }
+  .prow .act { color:var(--muted); font-size:12px; }
+  .prow input { flex:1; height:26px; border:1px solid var(--accent); border-radius:6px; padding:0 8px; font:13px var(--ui);
+                box-shadow:0 0 0 3px var(--accentSoft); }
+  .confirm { margin:12px 18px; padding:10px 12px; border:1px solid #F3C7C7; background:#FEF2F2; border-radius:8px; font-size:12.5px; }
+  .confirm .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .btn { height:28px; padding:0 12px; border-radius:6px; border:1px solid var(--line); background:var(--panel); font:500 12.5px var(--ui); display:inline-flex; align-items:center; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.dng { background:var(--danger); border-color:var(--danger); color:#fff; }
+  .foot { display:flex; gap:8px; padding:12px 18px; }
+  .foot .btn:first-child { margin-right:auto; }
+  /* editor strip */
+  .editor { padding:14px; background:var(--panel); min-height:220px; position:relative; }
+  .urlbar { display:flex; align-items:center; height:38px; border:1px solid var(--line); border-radius:8px; background:var(--raised); }
+  .urlbar .m { width:auto; padding:0 12px; border-right:1px solid var(--line); height:100%; display:flex; align-items:center; }
+  .urlbar .u { font:12.5px var(--mono); padding:0 12px; color:var(--text); white-space:nowrap; overflow:hidden; }
+  .tagrow { display:flex; gap:6px; align-items:center; padding:10px 2px 0; flex-wrap:wrap; }
+  .addtag { font-size:11.5px; color:var(--muted); border:1px dashed var(--lineStrong); border-radius:8px; padding:0 8px; line-height:18px; }
+  .taginput { position:relative; }
+  .taginput input { height:22px; border:1px solid var(--accent); border-radius:8px; padding:0 8px; font:12px var(--ui); width:120px;
+                    box-shadow:0 0 0 3px var(--accentSoft); }
+  .taginput .menu { top:28px; left:0; min-width:170px; }
+  .picker .prow { padding:7px 18px; }
+  .picker .prow.off { color:var(--faint); }
+  .picker .prow.sel { background:var(--accentSoft); }
+</style>
+<style>
+  .tb { display:flex; align-items:center; gap:10px; height:44px; padding:0 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .lights { display:flex; gap:7px; margin-right:6px; } .lights i { width:11px; height:11px; border-radius:50%; background:#D9DCE1; display:block; }
+  .search { flex:1; max-width:340px; margin:0 auto; height:28px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--faint); display:flex; align-items:center; padding:0 10px; font-size:12.5px; }
+  .envbtn { display:flex; align-items:center; gap:7px; height:28px; padding:0 10px; border:1px solid var(--line); border-radius:7px; background:var(--panel); font-weight:500; }
+  .envbtn.open { box-shadow:0 0 0 3px var(--accentSoft); border-color:var(--accent); }
+  .cdot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:none; }
+  .themes { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--muted); font-size:12px; }
+  .themes span { width:24px; height:22px; display:grid; place-items:center; border-radius:5px; } .themes .on { background:var(--bg); color:var(--text); }
+  table.vars { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.vars th { text-align:left; font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; padding:6px 8px; }
+  table.vars td { white-space:nowrap; padding:0 8px; height:32px; border-top:1px solid var(--line); }
+  .mono { font-family:var(--mono); font-size:12px; }
+  .cb { width:14px; height:14px; border-radius:3px; background:var(--accent); display:inline-block; vertical-align:middle; }
+  .cb.off { background:var(--panel); border:1.5px solid var(--lineStrong); }
+  .type { font-size:11.5px; color:var(--muted); } .type.secret { color:#B45309; }
+  .eye { color:var(--faint); font-size:12px; }
+  .tabs { display:flex; gap:18px; border-bottom:1px solid var(--line); padding:0 18px; }
+  .tabs div { padding:9px 0; color:var(--muted); font-weight:500; } .tabs .on { color:var(--text); box-shadow:inset 0 -2px var(--accent); }
+  .tabs .b { color:var(--faint); font-weight:400; font-size:11.5px; margin-left:3px; }
+  .segs { display:inline-flex; border:1px solid var(--line); border-radius:7px; padding:2px; background:var(--raised); gap:2px; }
+  .segs span { padding:3px 10px; border-radius:5px; color:var(--muted); font-size:12px; } .segs .on { background:var(--panel); color:var(--text); box-shadow:0 0 0 1px var(--line); }
+  .field { height:30px; border:1px solid var(--line); border-radius:7px; background:var(--raised); display:flex; align-items:center; padding:0 10px; }
+  .lab { font:600 10.5px var(--ui); letter-spacing:.04em; color:var(--faint); text-transform:uppercase; margin:14px 0 6px; }
+  .var { color:var(--accent); background:var(--accentSoft); border-radius:3px; padding:0 1px; }
+  .var.miss { color:#B45309; background:rgba(180,83,9,.10); }
+  .note { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; padding:9px 12px; border-radius:8px; background:var(--raised); border:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+  .banner { display:flex; gap:10px; align-items:center; padding:9px 14px; background:#FFF7ED; border-bottom:1px solid #FBE3C6; color:#7C3A06; font-size:12.5px; }
+  .banner a { margin-left:auto; color:#B45309; font-weight:600; }
+  .ac { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.14); width:360px; padding:4px; z-index:3; }
+  .ac .it { display:grid; grid-template-columns:1fr auto 90px; gap:10px; align-items:center; height:30px; padding:0 8px; border-radius:5px; }
+  .ac .it.hl { background:var(--accentSoft); }
+  .ac .sc { font-size:10.5px; color:var(--faint); text-transform:uppercase; letter-spacing:.04em; }
+  .ac .val { font:11.5px var(--mono); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+  .ac .foot { border-top:1px solid var(--line); margin-top:4px; padding:6px 8px 2px; color:var(--faint); font-size:11px; }
+  .tip { position:absolute; background:#14171B; color:#fff; border-radius:8px; padding:8px 10px; font-size:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); z-index:3; width:250px; }
+  .tip .k { color:#9AA2AD; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
+  .tip .v { font:12px var(--mono); margin:2px 0 6px; }
+  textarea.bulk { width:100%; height:170px; border:1px solid var(--accent); border-radius:8px; padding:10px; font:12px/1.7 var(--mono); color:var(--text); box-shadow:0 0 0 3px var(--accentSoft); resize:none; }
+</style>
+</head>
+<body>
+<h1>Phase 4 · Environments and variables</h1>
+<p class="lede">New screens for review, light theme. The Environments screen itself is the approved <code>Environments.dc.html</code>. Plan: <code>docs/PHASE4.md</code>.</p>
+<div class="grid">
+
+  <div class="frame wide">
+    <div style="position:relative;height:250px;background:var(--panel)">
+      <div class="tb">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <span style="color:var(--accent)">⚡</span><b>Reqly</b>
+        <div class="search">⌕ Search or paste cURL <span style="margin-left:auto" class="mono">⌘K</span></div>
+        <div class="envbtn open"><span class="cdot" style="background:#15803D"></span>Development <span style="color:var(--faint)">▾</span></div>
+        <div class="themes"><span class="on">☀</span><span>☾</span><span>◐</span></div>
+        <span style="color:var(--muted)">⚙</span>
+      </div>
+      <div class="menu" style="top:48px;right:120px;width:250px">
+        <div class="mlabel">Environment · Acme API</div>
+        <div class="mi hl"><span class="cdot" style="background:#15803D"></span> Development<span class="k" style="color:var(--accent)">✓</span></div>
+        <div class="mi"><span class="cdot" style="background:#B45309"></span> Staging<span class="k">4</span></div>
+        <div class="mi"><span class="cdot" style="background:#B91C1C"></span> Production<span class="k">4</span></div>
+        <div class="mi" style="color:var(--muted)"><span class="cdot" style="border:1.5px solid var(--lineStrong)"></span> No environment</div>
+        <div class="sep"></div>
+        <div class="mi">⚙ Manage environments…<span class="k">⌘E</span></div>
+      </div>
+    </div>
+    <div class="cap"><b>1 · Environment switcher</b><span>In the title bar, as in the approved Main screen. Per project; the choice is remembered. ⌘E opens it; the palette has "Switch environment".</span></div>
+  </div>
+
+  <div class="frame">
+    <div class="scrim">
+      <div class="dialog" style="max-width:520px">
+        <h3>Folder settings · Users</h3>
+        <div class="tabs" style="margin-top:6px"><div class="on">Auth</div><div>Variables<span class="b">2</span></div></div>
+        <div style="padding:14px 18px">
+          <div class="segs"><span>Inherit</span><span>None</span><span>Basic</span><span class="on">Bearer</span><span>API key</span></div>
+          <div class="lab">Token</div>
+          <div class="field mono"><span class="var">{{access_token}}</span></div>
+          <div class="lab">Prefix</div>
+          <div class="field mono">Bearer</div>
+          <div style="margin-top:12px;color:var(--muted);font-size:12px">Requests in this folder set to <b>Inherit</b> use this. Subfolders can override it.</div>
+        </div>
+        <div class="foot"><span></span><span class="btn">Cancel</span><span class="btn pri">Save</span></div>
+      </div>
+    </div>
+    <div class="cap"><b>2 · Folder settings: Auth</b><span>From the folder menu. Same editor as a request's Auth tab.</span></div>
+  </div>
+
+  <div class="frame">
+    <div class="scrim">
+      <div class="dialog" style="max-width:520px">
+        <h3>Folder settings · Users</h3>
+        <div class="tabs" style="margin-top:6px"><div>Auth<span class="b">bearer</span></div><div class="on">Variables<span class="b">2</span></div></div>
+        <div style="padding:8px 10px 4px">
+          <table class="vars">
+            <tr><th></th><th>Variable</th><th>Value</th><th>Type</th><th></th></tr>
+            <tr><td><span class="cb"></span></td><td class="mono">user_id</td><td class="mono">u_1042</td><td class="type">text</td><td class="eye">✕</td></tr>
+            <tr><td><span class="cb"></span></td><td class="mono">admin_key</td><td class="mono" style="color:var(--muted)">•••••••• 9f3c</td><td class="type secret">secret</td><td class="eye">👁 ✕</td></tr>
+            <tr><td></td><td class="mono" style="color:var(--faint)">Add variable</td><td class="mono" style="color:var(--faint)">Value</td><td></td><td></td></tr>
+          </table>
+        </div>
+        <div class="foot"><span></span><span class="btn">Cancel</span><span class="btn pri">Save</span></div>
+      </div>
+    </div>
+    <div class="cap"><b>3 · Folder settings: Variables</b><span>Collection scope. Nearest folder wins. Secret values go to the keychain.</span></div>
+  </div>
+
+  <div class="frame">
+    <div class="editor" style="padding:0">
+      <div class="tabs"><div>Params</div><div>Headers<span class="b">2</span></div><div>Body</div><div>Auth<span class="b">inherit</span></div><div class="on">Vars<span class="b">2</span></div><div>Settings</div></div>
+      <div style="padding:8px 10px">
+        <table class="vars">
+          <tr><th></th><th>Variable</th><th>Value</th><th>Type</th><th></th></tr>
+          <tr><td><span class="cb"></span></td><td class="mono">page_size</td><td class="mono">50</td><td class="type">text</td><td class="eye">✕</td></tr>
+          <tr><td><span class="cb off"></span></td><td class="mono" style="opacity:.5">site_id</td><td class="mono" style="opacity:.5">site_test</td><td class="type" style="opacity:.5">text</td><td class="eye">✕</td></tr>
+        </table>
+        <div style="margin-top:10px;color:var(--muted);font-size:12px">Request variables win over environment, folder and global ones.</div>
+      </div>
+    </div>
+    <div class="cap"><b>4 · Request Vars tab</b><span>New tab after Auth. Same table; stored with the request (secrets in the keychain).</span></div>
+  </div>
+
+  <div class="frame">
+    <div class="editor" style="padding:0">
+      <div class="tabs"><div>Params</div><div>Headers</div><div>Body</div><div class="on">Auth<span class="b">inherit</span></div><div>Vars</div><div>Settings</div></div>
+      <div style="padding:14px 18px">
+        <div class="segs"><span class="on">Inherit</span><span>None</span><span>Basic</span><span>Bearer</span><span>API key</span></div>
+        <div class="note" style="margin-top:12px">↳ Inherited from folder <b style="color:var(--text)">Users</b> · Bearer <span class="var mono">{{access_token}}</span><span style="margin-left:auto;color:var(--accent)">Edit folder</span></div>
+      </div>
+    </div>
+    <div class="cap"><b>5 · Inherited auth note</b><span>Shows which folder supplies auth; "Edit folder" opens its settings.</span></div>
+  </div>
+
+  <div class="frame wide">
+    <div class="editor" style="min-height:250px">
+      <div class="urlbar" style="max-width:720px"><span class="m GET">GET</span><span class="u"><span class="var">{{base_url}}</span>/v1/users/<span style="color:var(--text)">{{us</span><span style="border-left:1.5px solid var(--accent);margin-left:1px">&nbsp;</span></span></div>
+      <div class="ac" style="top:58px;left:250px">
+        <div class="it hl"><span class="mono">user_id</span><span class="sc">folder</span><span class="val">u_1042</span></div>
+        <div class="it"><span class="mono">user_token</span><span class="sc">env</span><span class="val">•••• 7a21</span></div>
+        <div class="it"><span class="mono">username</span><span class="sc">global</span><span class="val">ada</span></div>
+        <div class="foot">↑↓ choose · ↵ or ⇥ insert · esc close</div>
+      </div>
+      <div class="tip" style="top:60px;left:760px">
+        <div class="k">base_url · Development</div>
+        <div class="v">http://localhost:8080</div>
+        <div class="k">Overrides</div>
+        <div style="font-size:11.5px;color:#C9CED6">Global: https://api.acme.dev</div>
+      </div>
+      <div style="position:absolute;top:44px;left:742px;color:var(--faint);font-size:11px">hover ↗</div>
+    </div>
+    <div class="cap"><b>6 · Autocomplete and hover</b><span>Typing <code>{{</code> lists names with scope and value (secrets masked). Hovering a variable in the URL shows its value, its scope, and what it overrides.</span></div>
+  </div>
+
+  <div class="frame">
+    <div class="editor">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="cdot" style="background:#15803D"></span><b>Development</b><span style="margin-left:auto" class="segs"><span>Table</span><span class="on">Bulk edit</span></span></div>
+<textarea class="bulk">base_url: http://localhost:8080
+site_id: site_blr_01
+api_key: ••••
+access_token: ••••
+# debug_trace: true</textarea>
+      <div style="margin-top:8px;color:var(--muted);font-size:12px">One <span class="mono">name: value</span> per line. <span class="mono">#</span> disables a line. Leave <span class="mono">••••</span> to keep a secret; type over it to replace.</div>
+    </div>
+    <div class="cap"><b>7 · Bulk edit</b><span>Toggle on the Environments screen and in folder and request variable tables.</span></div>
+  </div>
+
+  <div class="frame">
+    <div style="background:var(--panel);min-height:150px">
+      <div class="banner">⚠ The system keychain is not available, so secret values cannot be read or saved.<a>Retry</a></div>
+      <div style="padding:14px 18px;color:var(--muted);font-size:12.5px">Requests using <span class="var miss mono">{{api_key}}</span> warn "secret value unavailable" when sent.</div>
+    </div>
+    <div class="cap"><b>8 · Keychain unavailable</b><span>Shown under the title bar. Non-secret variables keep working.</span></div>
+  </div>
+
+</div>
+</body>
+</html>

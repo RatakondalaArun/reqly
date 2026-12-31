@@ -18,3 +18,4 @@ export 'src/widgets/rq_tab_strip.dart';
 export 'src/widgets/rq_tags.dart';
 export 'src/widgets/rq_text_field.dart';
 export 'src/widgets/rq_toast.dart';
+export 'src/widgets/rq_variables.dart';

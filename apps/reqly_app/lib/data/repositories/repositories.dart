@@ -4,10 +4,75 @@ import 'package:drift/drift.dart';
 import 'package:reqly_core/reqly_core.dart' hide Variable;
 
 import '../db/database.dart';
+import '../secrets/secret_store.dart';
 
 int _now() => DateTime.now().toUtc().millisecondsSinceEpoch;
 
 Map<String, Object?> _decode(String json) => (jsonDecode(json) as Map).cast<String, Object?>();
+
+/// Request-local secret values: kept out of stored JSON and put in the
+/// keychain as one entry per request (or tab) holding `{variableId: value}`.
+class RequestSecrets {
+  RequestSecrets(this._store);
+
+  final SecretStore _store;
+
+  Map<String, String> _read(String key) {
+    final raw = _store.peek(key);
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as Map).cast<String, String>();
+    } on Object {
+      return {};
+    }
+  }
+
+  /// Stores [spec]'s secret values under [key] and returns its JSON without
+  /// them. A secret with no value in [spec] keeps its stored value.
+  Future<String> strip(String key, RequestSpec spec) async {
+    // Keychain not readable: the values cannot be kept (the app shows a banner).
+    if (!_store.ready) return jsonEncode(spec.toJson());
+    final old = _read(key);
+    final values = <String, String>{
+      for (final v in spec.variables)
+        if (v.secret && (v.value ?? old[v.id]) != null) v.id: v.value ?? old[v.id]!,
+    };
+    if (values.isEmpty) {
+      await _store.delete(key);
+    } else if (!_mapEquals(values, old)) {
+      await _store.write(key, jsonEncode(values));
+    }
+    return jsonEncode(spec.toJson());
+  }
+
+  /// [spec] with secret values filled in from [key].
+  RequestSpec hydrate(String key, RequestSpec spec) {
+    if (!spec.variables.any((v) => v.secret)) return spec;
+    final values = _read(key);
+    if (values.isEmpty) return spec;
+    return spec.copyWith(
+      variables: [
+        for (final v in spec.variables) v.secret && values[v.id] != null ? v.copyWith(value: values[v.id]) : v,
+      ],
+    );
+  }
+
+  Future<void> copy(String fromKey, String toKey) async {
+    final raw = _store.peek(fromKey);
+    if (raw != null && _store.ready) await _store.write(toKey, raw);
+  }
+
+  Future<void> delete(String key) => _store.delete(key);
+
+  String? raw(String key) => _store.peek(key);
+
+  Future<void> restore(String key, String? raw) async {
+    if (raw != null && _store.ready) await _store.write(key, raw);
+  }
+
+  static bool _mapEquals(Map<String, String> a, Map<String, String> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+}
 
 /// Key/value app settings.
 class SettingsRepository {
@@ -99,9 +164,10 @@ class ProjectSummary {
 
 /// Projects: list, create, rename, delete.
 class ProjectRepository {
-  ProjectRepository(this._db);
+  ProjectRepository(this._db, [SecretStore? secrets]) : _secrets = secrets ?? SecretStore.memory();
 
   final AppDatabase _db;
+  final SecretStore _secrets;
 
   Stream<List<ProjectSummary>> watchAll() {
     final query = _db.customSelect(
@@ -157,24 +223,42 @@ class ProjectRepository {
     final count = await _db.projects.count().getSingle();
     if (count <= 1) throw StateError('The last project cannot be deleted.');
     final reqs = await (_db.select(_db.requests)..where((t) => t.projectId.equals(id))).get();
+    final folders = await (_db.select(_db.collections)..where((t) => t.projectId.equals(id))).get();
+    final envs = await (_db.select(_db.environments)..where((t) => t.projectId.equals(id))).get();
+    // Variables are keyed by scope id, not foreign keys: remove them here.
+    final scopeIds = [id, ...folders.map((f) => f.id), ...envs.map((e) => e.id)];
+    final vars = await (_db.select(_db.variables)..where((t) => t.scopeId.isIn(scopeIds))).get();
+    await (_db.delete(_db.variables)..where((t) => t.scopeId.isIn(scopeIds))).go();
     await (_db.delete(_db.projects)..where((t) => t.id.equals(id))).go();
+    await _secrets.deleteAll([
+      for (final v in vars) SecretStore.variableKey(v.id),
+      for (final r in reqs) SecretStore.requestKey(r.id),
+    ]);
     return {for (final r in reqs) r.id};
   });
 }
 
 /// A deleted request, kept so the delete can be undone.
 class DeletedRequest {
-  const DeletedRequest(this.row, this.tags);
+  const DeletedRequest(this.row, this.tags, [this.secrets]);
 
   final Request row;
   final List<String> tags;
+
+  /// The request's keychain entry, put back on undo.
+  final String? secrets;
 }
 
 /// Folders and saved requests within projects.
 class WorkspaceRepository {
-  WorkspaceRepository(this._db);
+  factory WorkspaceRepository(AppDatabase db, [SecretStore? secrets]) =>
+      WorkspaceRepository._(db, secrets ?? SecretStore.memory());
+
+  WorkspaceRepository._(this._db, SecretStore store) : _store = store, _secrets = RequestSecrets(store);
 
   final AppDatabase _db;
+  final SecretStore _store;
+  final RequestSecrets _secrets;
 
   /// Returns the id of the first project, creating "My workspace" if none.
   Future<String> ensureDefaultProject() async {
@@ -193,19 +277,17 @@ class WorkspaceRepository {
   }
 
   Stream<WorkspaceTree> watchTree(String projectId) {
-    final collections =
-        (_db.select(_db.collections)
-              ..where((t) => t.projectId.equals(projectId))
-              ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.name)]))
-            .watch();
-    return collections.asyncExpand((cols) {
-      final requests =
-          (_db.select(_db.requests)
-                ..where((t) => t.projectId.equals(projectId))
-                ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.createdAt)]))
-              .watch();
-      return requests.map((reqs) => _buildTree(projectId, cols, reqs));
-    });
+    final collections = _db.select(_db.collections)
+      ..where((t) => t.projectId.equals(projectId))
+      ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.name)]);
+    final requests = _db.select(_db.requests)
+      ..where((t) => t.projectId.equals(projectId))
+      ..orderBy([(t) => OrderingTerm.asc(t.sortKey), (t) => OrderingTerm.asc(t.createdAt)]);
+    // One trigger for changes to either table; both are read fresh each time.
+    return _db
+        .customSelect('SELECT 1', readsFrom: {_db.collections, _db.requests})
+        .watch()
+        .asyncMap((_) async => _buildTree(projectId, await collections.get(), await requests.get()));
   }
 
   static WorkspaceTree _buildTree(String projectId, List<Collection> cols, List<Request> reqs) {
@@ -327,7 +409,15 @@ class WorkspaceRepository {
   Future<Set<String>> deleteFolder(String id) => _db.transaction(() async {
     final ids = await _subtree(id);
     final reqs = await (_db.select(_db.requests)..where((t) => t.collectionId.isIn(ids))).get();
+    final vars = await (_db.select(
+      _db.variables,
+    )..where((t) => t.scope.equals('collection') & t.scopeId.isIn(ids))).get();
+    await (_db.delete(_db.variables)..where((t) => t.scope.equals('collection') & t.scopeId.isIn(ids))).go();
     await (_db.delete(_db.collections)..where((t) => t.id.equals(id))).go();
+    await _store.deleteAll([
+      for (final v in vars) SecretStore.variableKey(v.id),
+      for (final r in reqs) SecretStore.requestKey(r.id),
+    ]);
     return {for (final r in reqs) r.id};
   });
 
@@ -425,9 +515,8 @@ class WorkspaceRepository {
             name: stored.name,
             method: stored.method.label,
             url: stored.url,
-            // Request-local secret values stay in the spec: they were typed into
-            // this request. Environment secrets never reach the spec.
-            specJson: jsonEncode(stored.toJson(includeSecrets: true)),
+            // Secret values go to the keychain, never into this column.
+            specJson: await _secrets.strip(SecretStore.requestKey(stored.id), stored),
             favorite: Value(stored.favorite),
             sortKey: Value(key),
             createdAt: stored.createdAt.millisecondsSinceEpoch,
@@ -447,16 +536,21 @@ class WorkspaceRepository {
 
   Future<RequestSpec?> loadRequest(String id) async {
     final row = await requestRow(id);
-    return row == null ? null : specOf(row);
+    return row == null ? null : hydrated(row);
   }
+
+  /// A stored request with its secret values filled in from the keychain.
+  RequestSpec hydrated(Request row) => _secrets.hydrate(SecretStore.requestKey(row.id), specOf(row));
 
   /// Deletes a request and returns what [restoreRequest] needs to undo it.
   Future<DeletedRequest?> deleteRequest(String id) => _db.transaction(() async {
     final row = await requestRow(id);
     if (row == null) return null;
     final tags = await tagsOf(id);
+    final secrets = _secrets.raw(SecretStore.requestKey(id));
     await (_db.delete(_db.requests)..where((t) => t.id.equals(id))).go();
-    return DeletedRequest(row, tags);
+    await _secrets.delete(SecretStore.requestKey(id));
+    return DeletedRequest(row, tags, secrets);
   });
 
   /// Puts back a request removed by [deleteRequest]. If its folder or project
@@ -470,6 +564,7 @@ class WorkspaceRepository {
     }
     await _db.into(_db.requests).insertOnConflictUpdate(row);
     await _writeTags(row.id, deleted.tags);
+    await _secrets.restore(SecretStore.requestKey(row.id), deleted.secrets);
   });
 
   Future<void> renameRequest(String id, String name) async {
@@ -491,7 +586,7 @@ class WorkspaceRepository {
             projectId: Value(projectId),
             collectionId: Value(collectionId),
             sortKey: Value(key),
-            specJson: Value(jsonEncode(spec.toJson(includeSecrets: true))),
+            specJson: Value(jsonEncode(spec.toJson())),
             updatedAt: Value(_now()),
           ),
         );
@@ -531,13 +626,14 @@ class WorkspaceRepository {
             id: spec.id,
             name: name,
             collectionId: Value(collectionId),
-            specJson: jsonEncode(spec.toJson(includeSecrets: true)),
+            specJson: jsonEncode(spec.toJson()),
             sortKey: sortKey,
             createdAt: now.millisecondsSinceEpoch,
             updatedAt: now.millisecondsSinceEpoch,
           ),
         );
     await _writeTags(spec.id, spec.tags);
+    await _secrets.copy(SecretStore.requestKey(row.id), SecretStore.requestKey(spec.id));
     return spec.id;
   }
 
@@ -553,9 +649,9 @@ class WorkspaceRepository {
     final clean = TagRules.clean(tags);
     if (row == null) return clean;
     final spec = specOf(row).copyWith(tags: clean);
-    await (_db.update(_db.requests)..where((t) => t.id.equals(requestId))).write(
-      RequestsCompanion(specJson: Value(jsonEncode(spec.toJson(includeSecrets: true)))),
-    );
+    await (_db.update(
+      _db.requests,
+    )..where((t) => t.id.equals(requestId))).write(RequestsCompanion(specJson: Value(jsonEncode(spec.toJson()))));
     await _writeTags(requestId, clean);
     return clean;
   });
@@ -669,16 +765,18 @@ class StoredTab {
 }
 
 class TabsRepository {
-  TabsRepository(this._db);
+  TabsRepository(this._db, [SecretStore? secrets]) : _secrets = RequestSecrets(secrets ?? SecretStore.memory());
 
   final AppDatabase _db;
+  final RequestSecrets _secrets;
 
   Future<List<StoredTab>> load() async {
     final rows = await (_db.select(_db.openTabs)..orderBy([(t) => OrderingTerm.asc(t.position)])).get();
     final out = <StoredTab>[];
     for (final r in rows) {
       try {
-        out.add(StoredTab(r.id, RequestSpec.fromJson(_decode(r.specJson)), r.savedRequestId, active: r.active));
+        final spec = _secrets.hydrate(SecretStore.tabKey(r.id), RequestSpec.fromJson(_decode(r.specJson)));
+        out.add(StoredTab(r.id, spec, r.savedRequestId, active: r.active));
       } on Object {
         // A corrupt row is dropped rather than blocking startup.
       }
@@ -687,6 +785,11 @@ class TabsRepository {
   }
 
   Future<void> save(List<StoredTab> tabs) => _db.transaction(() async {
+    final before = await _db.select(_db.openTabs).get();
+    final keep = {for (final t in tabs) t.id};
+    for (final b in before) {
+      if (!keep.contains(b.id)) await _secrets.delete(SecretStore.tabKey(b.id));
+    }
     await _db.delete(_db.openTabs).go();
     for (var i = 0; i < tabs.length; i++) {
       final t = tabs[i];
@@ -696,7 +799,7 @@ class TabsRepository {
             OpenTabsCompanion.insert(
               id: t.id,
               position: i,
-              specJson: jsonEncode(t.spec.toJson(includeSecrets: true)),
+              specJson: await _secrets.strip(SecretStore.tabKey(t.id), t.spec),
               savedRequestId: Value(t.savedRequestId),
               active: Value(t.active),
             ),

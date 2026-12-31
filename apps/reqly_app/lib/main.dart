@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/db/database.dart';
 import 'data/repositories/repositories.dart';
+import 'data/secrets/secret_store.dart';
 import 'platform/native_titlebar.dart';
 import 'state/providers.dart';
 import 'state/tabs_controller.dart';
@@ -28,13 +29,22 @@ Future<void> main() async {
       ? storedProject
       : fallbackProject;
   final theme = ThemeModeController.parse(await SettingsRepository(db).get(ThemeModeController.settingKey));
-  final restored = await TabsRepository(db).load();
+  final activeEnv = await SettingsRepository(db).get(ActiveEnvironmentController.settingKey(projectId));
+
+  // Read secret values once, before tabs are restored, so restored tabs get
+  // theirs back. If the keychain is slow or refuses, the app starts without
+  // them and shows a banner.
+  final secrets = SecretStore(KeychainBackend());
+  await secrets.load().timeout(const Duration(seconds: 8), onTimeout: () {});
+  final restored = await TabsRepository(db, secrets).load();
 
   final container = ProviderContainer(
     overrides: [
       databaseProvider.overrideWithValue(db),
       projectIdProvider.overrideWith(() => ActiveProjectController(projectId)),
       themeModeProvider.overrideWith(() => ThemeModeController(theme)),
+      secretStoreProvider.overrideWithValue(secrets),
+      activeEnvironmentIdProvider.overrideWith(() => ActiveEnvironmentController({projectId: activeEnv})),
       tabsProvider.overrideWith(() => TabsController(restored)),
       nativeTitlebarProvider.overrideWith(() => NativeTitlebarController(titlebar)),
     ],

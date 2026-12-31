@@ -8,27 +8,48 @@ Future<String?> promptText(
   String hint, {
   String initial = '',
   String action = 'OK',
-}) {
-  final controller = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      void submit() {
-        final v = controller.text.trim();
-        if (v.isNotEmpty) Navigator.pop(context, v);
-      }
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _PromptDialog(title: title, hint: hint, initial: initial, action: action),
+);
 
-      return RqDialog(
-        title: title,
-        width: 380,
-        actions: [
-          RqButton(label: 'Cancel', variant: RqButtonVariant.ghost, onPressed: () => Navigator.pop(context)),
-          RqButton(label: action, variant: RqButtonVariant.primary, onPressed: submit),
-        ],
-        child: RqTextField(controller: controller, hint: hint, autofocus: true, onSubmitted: (_) => submit()),
-      );
-    },
-  ).whenComplete(controller.dispose);
+/// Owns its controller, so it is disposed only after the closing animation.
+class _PromptDialog extends StatefulWidget {
+  const _PromptDialog({required this.title, required this.hint, required this.initial, required this.action});
+
+  final String title;
+  final String hint;
+  final String initial;
+  final String action;
+
+  @override
+  State<_PromptDialog> createState() => _PromptDialogState();
+}
+
+class _PromptDialogState extends State<_PromptDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _controller.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => RqDialog(
+    title: widget.title,
+    width: 380,
+    actions: [
+      RqButton(label: 'Cancel', variant: RqButtonVariant.ghost, onPressed: () => Navigator.pop(context)),
+      RqButton(label: widget.action, variant: RqButtonVariant.primary, onPressed: _submit),
+    ],
+    child: RqTextField(controller: _controller, hint: widget.hint, autofocus: true, onSubmitted: (_) => _submit()),
+  );
 }
 
 /// Asks to confirm a destructive action. Returns true when confirmed.

@@ -283,4 +283,106 @@ void main() {
     await tester.pumpAndSettle();
     expect(tags, ['smoke']);
   });
+
+  testWidgets('variable autocomplete filters after {{ and inserts with Enter', (tester) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    String? inserted;
+    await tester.pumpWidget(
+      _app(
+        SizedBox(
+          width: 500,
+          child: RqVariableAutocomplete(
+            controller: controller,
+            focusNode: focus,
+            options: () => const [
+              RqVariableOption('user_id', scope: 'folder', value: 'u_1'),
+              RqVariableOption('base_url', scope: 'env', value: 'http://x'),
+              RqVariableOption('username', scope: 'global', value: 'ada'),
+            ],
+            onInserted: (v) => inserted = v,
+            child: RqTextField(controller: controller, focusNode: focus),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'https://x/{{us');
+    await tester.pump();
+    expect(find.text('user_id'), findsOneWidget);
+    expect(find.text('username'), findsOneWidget);
+    expect(find.text('base_url'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(inserted, 'https://x/{{username}}');
+    expect(controller.selection.baseOffset, inserted!.length);
+    expect(find.text('user_id'), findsNothing);
+
+    // Esc closes the list until the user leaves the reference.
+    await tester.enterText(find.byType(TextField), '{{b');
+    await tester.pump();
+    expect(find.text('base_url'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('base_url'), findsNothing);
+  });
+
+  testWidgets('variable table: type menu, confirm before showing a secret as text', (tester) async {
+    var rows = [const RqKvRow(id: '1', key: 'token', value: 'abc', secret: true)];
+    var asked = 0;
+    var allow = false;
+    await tester.pumpWidget(
+      _app(
+        StatefulBuilder(
+          builder: (context, setState) => RqKeyValueEditor(
+            rows: rows,
+            newId: () => 'n',
+            typeColumn: true,
+            confirmPlain: (_) async {
+              asked++;
+              return allow;
+            },
+            onChanged: (r) => setState(() => rows = r),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('TYPE'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).at(1)).obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show value'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField).at(1)).obscureText, isFalse);
+
+    Future<void> chooseText() async {
+      await tester.tap(find.text('secret'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('text').last);
+      await tester.pumpAndSettle();
+    }
+
+    await chooseText();
+    expect(asked, 1);
+    expect(rows.single.secret, isTrue);
+    allow = true;
+    await chooseText();
+    expect(asked, 2);
+    expect(rows.single.secret, isFalse);
+  });
+
+  testWidgets('variable card shows winner and overrides', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const RqVariableCard(
+          name: 'base_url',
+          winner: RqVariableCardRow('Development', 'http://localhost:8080'),
+          overrides: [RqVariableCardRow('Global', 'https://api.acme.dev')],
+        ),
+      ),
+    );
+    expect(find.text('BASE_URL · DEVELOPMENT'), findsOneWidget);
+    expect(find.text('Global: https://api.acme.dev'), findsOneWidget);
+    await tester.pumpWidget(_app(const RqVariableCard(name: 'nope')));
+    expect(find.text('Not defined in any scope.'), findsOneWidget);
+  });
 }

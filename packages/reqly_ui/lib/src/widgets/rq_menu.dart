@@ -10,7 +10,16 @@ sealed class RqMenuEntry {
 }
 
 class RqMenuItem extends RqMenuEntry {
-  const RqMenuItem(this.label, this.onSelected, {this.shortcut, this.icon, this.danger = false, this.enabled = true});
+  const RqMenuItem(
+    this.label,
+    this.onSelected, {
+    this.shortcut,
+    this.icon,
+    this.leading,
+    this.checked = false,
+    this.danger = false,
+    this.enabled = true,
+  });
 
   final String label;
   final VoidCallback onSelected;
@@ -18,6 +27,12 @@ class RqMenuItem extends RqMenuEntry {
   /// Shown on the right, such as `F2` or `⌘D`. Display only.
   final String? shortcut;
   final IconData? icon;
+
+  /// Drawn in place of [icon], such as a colour dot.
+  final Widget? leading;
+
+  /// Shows a check mark on the right.
+  final bool checked;
   final bool danger;
   final bool enabled;
 }
@@ -69,7 +84,10 @@ Future<void> showRqMenu(BuildContext context, Offset position, List<RqMenuEntry>
             onTap: () => chosen = e.onSelected,
             child: Row(
               children: [
-                if (e.icon != null) ...[
+                if (e.leading != null) ...[
+                  SizedBox(width: 15, child: Center(child: e.leading)),
+                  const SizedBox(width: RqSpace.s),
+                ] else if (e.icon != null) ...[
                   Icon(e.icon, size: 15, color: e.danger ? c.danger : c.muted),
                   const SizedBox(width: RqSpace.s),
                 ],
@@ -87,6 +105,7 @@ Future<void> showRqMenu(BuildContext context, Offset position, List<RqMenuEntry>
                   const SizedBox(width: RqSpace.l),
                   Text(e.shortcut!, style: t.caption.copyWith(color: c.faint, fontSize: 11)),
                 ],
+                if (e.checked) ...[const SizedBox(width: RqSpace.s), Icon(Icons.check, size: 14, color: c.accent)],
               ],
             ),
           ),

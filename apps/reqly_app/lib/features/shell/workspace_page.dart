@@ -6,6 +6,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../environments/environment_actions.dart';
 import '../palette/palette.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
@@ -45,6 +46,14 @@ class _CancelIntent extends Intent {
   const _CancelIntent();
 }
 
+class _EnvMenuIntent extends Intent {
+  const _EnvMenuIntent();
+}
+
+class _ManageEnvsIntent extends Intent {
+  const _ManageEnvsIntent();
+}
+
 class _NextTabIntent extends Intent {
   const _NextTabIntent(this.delta);
 
@@ -68,6 +77,8 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   both(LogicalKeyboardKey.keyW, const _CloseTabIntent());
   both(LogicalKeyboardKey.keyL, const _FocusUrlIntent());
   both(LogicalKeyboardKey.comma, const _SettingsIntent());
+  both(LogicalKeyboardKey.keyE, const _EnvMenuIntent());
+  both(LogicalKeyboardKey.keyE, const _ManageEnvsIntent(), shift: true);
   both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
   both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
@@ -107,6 +118,8 @@ class WorkspacePage extends ConsumerWidget {
           ),
           _FocusUrlIntent: CallbackAction<_FocusUrlIntent>(onInvoke: (_) => urlFocusNode.requestFocus()),
           _SettingsIntent: CallbackAction<_SettingsIntent>(onInvoke: (_) => context.go('/settings')),
+          _EnvMenuIntent: CallbackAction<_EnvMenuIntent>(onInvoke: (_) => EnvironmentActions.showMenu(context, ref)),
+          _ManageEnvsIntent: CallbackAction<_ManageEnvsIntent>(onInvoke: (_) => EnvironmentActions.manage(context)),
           _CancelIntent: CallbackAction<_CancelIntent>(
             onInvoke: (_) => active != null && active.isRunning ? tabs.cancel(active.id) : null,
           ),
@@ -125,6 +138,7 @@ class WorkspacePage extends ConsumerWidget {
             body: Column(
               children: [
                 const _TitleBar(),
+                const KeychainBanner(),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,6 +220,8 @@ class _TitleBar extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: RqSpace.xl),
+        const EnvironmentSwitcher(),
+        const SizedBox(width: RqSpace.m),
         RqSegmented<ThemeMode>(
           semanticLabel: 'Theme',
           iconOnly: true,
@@ -300,7 +316,7 @@ class _StatusBar extends ConsumerWidget {
           const SizedBox(width: RqSpace.l),
           Text('$count tab${count == 1 ? '' : 's'}', style: style),
           const Spacer(),
-          Text('⌘N new  ·  ⌘K commands  ·  ⌘↵ send  ·  ⌘S save', style: style),
+          Text('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save', style: style),
         ],
       ),
     );

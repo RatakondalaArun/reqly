@@ -37,6 +37,18 @@ void main() {
     expect(() => projects.delete(project), throwsStateError);
   });
 
+  test('tree stream sees folder changes after requests were loaded', () async {
+    final folder = await repo.createFolder(project, 'Users');
+    final trees = repo.watchTree(project);
+    final names = <String>[];
+    final sub = trees.listen((t) => names.add(t.folders.map((f) => f.collection.name).join(',')));
+    await pumpEventQueue();
+    await repo.renameFolder(folder, 'People');
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(names.last, 'People');
+  });
+
   test('new requests go last; reorder by index; v1 equal keys are spread', () async {
     for (final n in ['a', 'b', 'c']) {
       await repo.saveRequest(project, RequestSpec(name: n));
@@ -151,6 +163,11 @@ void main() {
             name TEXT NOT NULL, method TEXT NOT NULL, url TEXT NOT NULL, spec_json TEXT NOT NULL,
             favorite INTEGER NOT NULL DEFAULT 0, sort_key TEXT NOT NULL DEFAULT 'm', created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL);
+          CREATE TABLE environments (id TEXT NOT NULL PRIMARY KEY, project_id TEXT, name TEXT NOT NULL,
+            sort_key TEXT NOT NULL DEFAULT 'm', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+          CREATE TABLE variables (id TEXT NOT NULL PRIMARY KEY, scope TEXT NOT NULL, scope_id TEXT, key TEXT NOT NULL,
+            value TEXT, enabled INTEGER NOT NULL DEFAULT 1, secret INTEGER NOT NULL DEFAULT 0,
+            sort_key TEXT NOT NULL DEFAULT 'm');
           INSERT INTO projects VALUES ('p', 'P', 'm', 0, 0);
           INSERT INTO requests VALUES ('r', 'p', NULL, 'R', 'GET', '', '{"id":"r","tags":["Smoke","auth"]}', 0, 'm', 0, 0);
           PRAGMA user_version = 1;
@@ -162,7 +179,7 @@ void main() {
     final tags = await old.select(old.requestTags).get();
     expect(tags.map((t) => t.tag).toSet(), {'smoke', 'auth'});
     final version = await old.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 2);
+    expect(version.read<int>('user_version'), 3);
     expect(await old.select(old.requests).get(), hasLength(1));
   });
 }

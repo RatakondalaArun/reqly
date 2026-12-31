@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/repositories/environment_repository.dart';
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../environments/environment_actions.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../sidebar/project_switcher.dart';
@@ -113,6 +115,42 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) {
       icon: Icons.brightness_auto_outlined,
       section: 'Appearance',
       onSelect: () => theme.set(ThemeMode.system),
+    ),
+    for (final e in ref.read(environmentsProvider).value ?? const <EnvironmentSummary>[])
+      if (e.environment.id != ref.read(activeEnvironmentProvider)?.environment.id)
+        RqPaletteItem(
+          id: 'env-${e.environment.id}',
+          label: 'Switch environment: ${e.environment.name}',
+          icon: Icons.circle,
+          section: 'Environments',
+          keywords: 'env variables',
+          onSelect: () => EnvironmentActions.setActive(context, ref, e.environment.id),
+        ),
+    if (ref.read(activeEnvironmentProvider) != null)
+      RqPaletteItem(
+        id: 'env-none',
+        label: 'Switch environment: No environment',
+        icon: Icons.circle_outlined,
+        section: 'Environments',
+        keywords: 'env variables off',
+        onSelect: () => EnvironmentActions.setActive(context, ref, null),
+      ),
+    RqPaletteItem(
+      id: 'env-new',
+      label: 'New environment',
+      icon: Icons.add,
+      section: 'Environments',
+      keywords: 'env variables create',
+      onSelect: () => EnvironmentActions.create(context, ref, activate: true),
+    ),
+    RqPaletteItem(
+      id: 'env-manage',
+      label: 'Manage environments and globals',
+      icon: Icons.tune,
+      shortcut: '⇧⌘E',
+      section: 'Environments',
+      keywords: 'env variables global secrets',
+      onSelect: () => EnvironmentActions.manage(context),
     ),
     for (final p in ref.read(projectsProvider).value ?? const <ProjectSummary>[])
       if (p.project.id != ref.read(projectIdProvider))

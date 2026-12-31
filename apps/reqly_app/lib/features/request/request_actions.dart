@@ -116,7 +116,7 @@ abstract final class RequestActions {
     try {
       final resolved = RequestBuilder(
         defaults: ref.read(defaultSettingsProvider),
-      ).resolve(spec, ref.read(variableChainProvider), inheritedAuth: inherited);
+      ).resolve(spec, ref.read(variableChainProvider(spec.collectionId)), inheritedAuth: inherited);
       return CurlExporter.export(resolved);
     } on RequestBuildException {
       return null;

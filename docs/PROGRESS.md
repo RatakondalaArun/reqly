@@ -56,16 +56,35 @@ as noted.
 - [ ] Not yet checked by hand: drag and drop, menus and project switching were verified by widget tests and the
   app was launched on a migrated v1 database, but not clicked through.
 
+## Phase 4: Environments and variables
+
+- [x] Schema v3: `environments.color`, index on `variables (scope, scope_id)`; v2→v3 migration test
+- [x] Environments per project with colours; active one remembered per project (`active_env:<projectId>`)
+- [x] Title bar switcher (⌘E), palette entries, Environments screen (⇧⌘E): globals, environments, rename,
+  colour, set active, duplicate (secrets included), delete, edits saved as you type, precedence and live preview
+- [x] Globals per project; folder variables and folder auth in "Folder settings…"; request Vars tab
+- [x] Precedence Request › Environment › Folder (nearest first) › Global, checked by unit and widget tests
+- [x] Secrets in the OS keychain for every scope, including request-local values and open tabs; the database
+  holds `NULL`; tests check no secret value is stored in any table
+- [x] Masked secret values with reveal; making a secret plain text asks first; bulk edit keeps `••••` secrets
+- [x] Keychain unavailable: banner with Retry; sending warns that a secret's value is unavailable
+- [x] `{{` autocomplete (URL and value cells) with scope and masked value; hover card on URL variables
+- [x] Inherited auth note in the request's Auth tab, naming the folder, with "Edit folder"
+- [x] Fixed: the sidebar tree did not update after folder-only changes (rename, auth) once requests had loaded
+- [x] Keychain checked in the sandboxed macOS debug build: write, read and delete work
+- [ ] Not yet checked by hand: the new screens were verified by widget tests and the app was launched on a
+  migrated v2 database, but menus, dialogs, autocomplete and hover were not clicked through.
+
 ## Later phases
 
-See `PLAN.md`. Environments (Phase 4) is the next dependency for `{{variables}}` beyond request-local ones.
+See `PLAN.md`. Phase 5 (import and export) is next; environment import and export belong there.
 
 ## Last checks
 
 | Check | Result |
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
-| `reqly_core` tests | 49 passed |
-| `reqly_ui` tests | 16 passed |
-| `reqly_app` tests | 37 passed (unit, Drift, migration, widget flows) |
+| `reqly_core` tests | 54 passed |
+| `reqly_ui` tests | 19 passed |
+| `reqly_app` tests | 51 passed (unit, Drift, migrations, secrets, widget flows) |
 | `flutter build macos --release` | Built `Reqly.app` (52 MB); launches, creates `reqly.sqlite` in the sandbox container |

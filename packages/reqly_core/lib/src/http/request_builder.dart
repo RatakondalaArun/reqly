@@ -36,7 +36,7 @@ class RequestBuilder {
   /// sets one, used when the spec's auth is [InheritAuth].
   ResolvedRequest resolve(RequestSpec spec, VariableScopeChain chain, {AuthConfig? inheritedAuth}) {
     final local = VariableScope.fromVariables(ScopeKind.local, spec.variables);
-    final effectiveChain = local.values.isEmpty
+    final effectiveChain = local.values.isEmpty && local.unavailable.isEmpty
         ? chain
         : VariableScopeChain([local, ...chain.scopes.where((s) => s.kind != ScopeKind.local)]);
 
@@ -169,7 +169,12 @@ class RequestBuilder {
       warnings.insert(0, 'Path variable :$name has no value, so it was sent as written.');
     }
     for (final name in missing) {
-      warnings.insert(0, '{{$name}} is not defined in any scope.');
+      warnings.insert(
+        0,
+        effectiveChain.isUnavailableSecret(name)
+            ? '{{$name}} is a secret whose value is unavailable (the system keychain could not be read).'
+            : '{{$name}} is not defined in any scope.',
+      );
     }
 
     return ResolvedRequest(

@@ -64,6 +64,9 @@ class Environments extends Table {
   TextColumn get id => text()();
   TextColumn get projectId => text().nullable().references(Projects, #id, onDelete: KeyAction.cascade)();
   TextColumn get name => text()();
+
+  /// Swatch name (`green`, `amber`, …) for the switcher dot. Added in v3.
+  TextColumn get color => text().nullable()();
   TextColumn get sortKey => text().withDefault(const Constant('m'))();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
@@ -82,7 +85,7 @@ class Variables extends Table {
   /// `global`, `environment` or `collection`.
   TextColumn get scope => text()();
 
-  /// Environment or collection id; null for global.
+  /// Environment id, collection id, or (for `global`) the project id.
   TextColumn get scopeId => text().nullable()();
   TextColumn get key => text()();
   TextColumn get value => text().nullable()();
@@ -150,7 +153,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -159,6 +162,7 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('CREATE INDEX idx_requests_collection ON requests (collection_id)');
       await customStatement('CREATE INDEX idx_history_created ON history_entries (created_at DESC)');
       await customStatement('CREATE INDEX idx_request_tags_tag ON request_tags (tag)');
+      await customStatement('CREATE INDEX idx_variables_scope ON variables (scope, scope_id)');
     },
     // Each schema version adds a step here and a case in
     // test/database_test.dart.
@@ -167,6 +171,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(requestTags);
         await customStatement('CREATE INDEX idx_request_tags_tag ON request_tags (tag)');
         await _backfillTags();
+      }
+      if (from < 3) {
+        await m.addColumn(environments, environments.color);
+        await customStatement('CREATE INDEX IF NOT EXISTS idx_variables_scope ON variables (scope, scope_id)');
       }
     },
     beforeOpen: (details) async {

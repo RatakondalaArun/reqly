@@ -5,12 +5,20 @@ import '../tokens/rq_colors.dart';
 import '../tokens/rq_tokens.dart';
 import 'rq_button.dart';
 import 'rq_text_field.dart';
+import 'rq_variables.dart';
 
 /// One row in an [RqKeyValueEditor]. The editor does not know the app's
 /// model; the app maps to and from this.
 @immutable
 class RqKvRow {
-  const RqKvRow({required this.id, this.key = '', this.value = '', this.enabled = true, this.secret = false});
+  const RqKvRow({
+    required this.id,
+    this.key = '',
+    this.value = '',
+    this.enabled = true,
+    this.secret = false,
+    this.unavailable = false,
+  });
 
   final String id;
   final String key;
@@ -20,12 +28,17 @@ class RqKvRow {
   /// Masks the value until revealed.
   final bool secret;
 
+  /// A secret whose stored value could not be read. Shown as a hint; typing
+  /// a value replaces it.
+  final bool unavailable;
+
   RqKvRow copyWith({String? key, String? value, bool? enabled, bool? secret}) => RqKvRow(
     id: id,
     key: key ?? this.key,
     value: value ?? this.value,
     enabled: enabled ?? this.enabled,
     secret: secret ?? this.secret,
+    unavailable: value == null && unavailable,
   );
 }
 
@@ -43,6 +56,9 @@ class RqKeyValueEditor extends StatefulWidget {
     this.allowSecret = false,
     this.readOnly = false,
     this.fixedKeys = false,
+    this.typeColumn = false,
+    this.confirmPlain,
+    this.variableOptions,
   });
 
   final List<RqKvRow> rows;
@@ -61,6 +77,16 @@ class RqKeyValueEditor extends StatefulWidget {
   /// Keys come from elsewhere (such as path variables in a URL): only values
   /// are editable, and rows cannot be added, removed or turned off.
   final bool fixedKeys;
+
+  /// Shows a Type column (text or secret) and a reveal toggle for secrets,
+  /// in place of the lock toggle. For variable tables.
+  final bool typeColumn;
+
+  /// Asked before a secret row becomes text, which would show its value.
+  final Future<bool> Function(RqKvRow row)? confirmPlain;
+
+  /// Names offered after `{{` in value cells.
+  final List<RqVariableOption> Function()? variableOptions;
 
   @override
   State<RqKeyValueEditor> createState() => _RqKeyValueEditorState();
@@ -100,7 +126,8 @@ class _RqKeyValueEditorState extends State<RqKeyValueEditor> {
               Expanded(flex: 2, child: Text(widget.keyHint.toUpperCase(), style: t.label)),
               const SizedBox(width: RqSpace.s),
               Expanded(flex: 3, child: Text(widget.valueHint.toUpperCase(), style: t.label)),
-              SizedBox(width: widget.allowSecret ? 60 : 32),
+              if (widget.typeColumn) SizedBox(width: 80, child: Text('TYPE', style: t.label)),
+              SizedBox(width: widget.typeColumn ? 60 : (widget.allowSecret ? 60 : 32)),
             ],
           ),
         ),
@@ -115,6 +142,9 @@ class _RqKeyValueEditorState extends State<RqKeyValueEditor> {
             allowSecret: widget.allowSecret,
             readOnly: widget.readOnly,
             fixedKey: widget.fixedKeys,
+            typeColumn: widget.typeColumn,
+            confirmPlain: widget.confirmPlain,
+            variableOptions: widget.variableOptions,
             onChanged: (r) => _update(i, r),
             onRemove: () => _remove(i),
             divider: c.line,
@@ -135,6 +165,9 @@ class _KvRowView extends StatefulWidget {
     required this.allowSecret,
     required this.readOnly,
     required this.fixedKey,
+    required this.typeColumn,
+    required this.confirmPlain,
+    required this.variableOptions,
     required this.onChanged,
     required this.onRemove,
     required this.divider,
@@ -148,6 +181,9 @@ class _KvRowView extends StatefulWidget {
   final bool allowSecret;
   final bool readOnly;
   final bool fixedKey;
+  final bool typeColumn;
+  final Future<bool> Function(RqKvRow row)? confirmPlain;
+  final List<RqVariableOption> Function()? variableOptions;
   final ValueChanged<RqKvRow> onChanged;
   final VoidCallback onRemove;
   final Color divider;
@@ -159,7 +195,17 @@ class _KvRowView extends StatefulWidget {
 class _KvRowViewState extends State<_KvRowView> {
   late final RqVariableController _key = RqVariableController(text: widget.row.key, isKnown: widget.isKnown);
   late final RqVariableController _value = RqVariableController(text: widget.row.value, isKnown: widget.isKnown);
+  final _valueFocus = FocusNode();
   bool _reveal = false;
+
+  Future<void> _setSecret(bool secret) async {
+    final row = widget.row;
+    if (secret == row.secret) return;
+    if (!secret && row.value.isNotEmpty && widget.confirmPlain != null && !await widget.confirmPlain!(row)) return;
+    if (!mounted) return;
+    setState(() => _reveal = false);
+    widget.onChanged(widget.row.copyWith(secret: secret));
+  }
 
   @override
   void didUpdateWidget(_KvRowView old) {
@@ -174,6 +220,7 @@ class _KvRowViewState extends State<_KvRowView> {
   void dispose() {
     _key.dispose();
     _value.dispose();
+    _valueFocus.dispose();
     super.dispose();
   }
 
@@ -217,18 +264,40 @@ class _KvRowViewState extends State<_KvRowView> {
             const SizedBox(width: RqSpace.s),
             Expanded(
               flex: 3,
-              child: RqTextField(
-                controller: _value,
-                hint: widget.valueHint,
-                mono: true,
-                borderless: true,
-                readOnly: widget.readOnly,
-                obscure: row.secret && !_reveal,
-                height: RqSize.control,
-                onChanged: (v) => widget.onChanged(row.copyWith(value: v)),
+              child: _withOptions(
+                RqTextField(
+                  controller: _value,
+                  focusNode: _valueFocus,
+                  hint: row.unavailable ? 'Value unavailable (keychain)' : widget.valueHint,
+                  mono: true,
+                  borderless: true,
+                  readOnly: widget.readOnly,
+                  obscure: row.secret && !_reveal,
+                  height: RqSize.control,
+                  semanticLabel: row.key.isEmpty ? widget.valueHint : 'Value of ${row.key}',
+                  onChanged: (v) => widget.onChanged(widget.row.copyWith(value: v)),
+                ),
               ),
             ),
-            if (widget.allowSecret)
+            if (widget.typeColumn) ...[
+              SizedBox(
+                width: 80,
+                child: widget.draft
+                    ? null
+                    : _TypeSelect(secret: row.secret, enabled: !widget.readOnly, onChanged: _setSecret),
+              ),
+              SizedBox(
+                width: 28,
+                child: !row.secret || widget.draft
+                    ? null
+                    : RqIconButton(
+                        icon: _reveal ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        tooltip: _reveal ? 'Hide value' : 'Show value',
+                        size: 24,
+                        onPressed: () => setState(() => _reveal = !_reveal),
+                      ),
+              ),
+            ] else if (widget.allowSecret)
               SizedBox(
                 width: 28,
                 child: widget.draft
@@ -257,6 +326,63 @@ class _KvRowViewState extends State<_KvRowView> {
                   ? null
                   : RqIconButton(icon: Icons.close, tooltip: 'Remove row', size: 24, onPressed: widget.onRemove),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+extension on _KvRowViewState {
+  Widget _withOptions(Widget field) {
+    final options = widget.variableOptions;
+    if (options == null || (widget.row.secret && !_reveal)) return field;
+    return RqVariableAutocomplete(
+      controller: _value,
+      focusNode: _valueFocus,
+      options: options,
+      onInserted: (v) => widget.onChanged(widget.row.copyWith(value: v)),
+      child: field,
+    );
+  }
+}
+
+/// `text` or `secret`, as a small menu.
+class _TypeSelect extends StatelessWidget {
+  const _TypeSelect({required this.secret, required this.enabled, required this.onChanged});
+
+  final bool secret;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final t = RqText.of(context);
+    final color = secret ? c.warning : c.muted;
+    return PopupMenuButton<bool>(
+      tooltip: 'Variable type',
+      enabled: enabled,
+      initialValue: secret,
+      onSelected: onChanged,
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: false, height: 32, child: Text('text')),
+        PopupMenuItem(value: true, height: 32, child: Text('secret')),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: RqSpace.xs, vertical: RqSpace.s),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                secret ? 'secret' : 'text',
+                style: t.caption.copyWith(color: color),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+              ),
+            ),
+            Icon(Icons.expand_more, size: 13, color: c.faint),
           ],
         ),
       ),

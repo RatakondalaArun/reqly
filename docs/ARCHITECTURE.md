@@ -54,16 +54,21 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
 
 ```
 lib/
-  main.dart            opens the DB, loads theme, active project and tabs before the first frame
+  main.dart            opens the DB, loads theme, active project and environment, secrets, then tabs
   platform/            macOS title bar (window_manager): hidden native bar, full-screen inset
-  app.dart             MaterialApp.router; routes are screens (/ and /settings); tabs are state
-  data/db/             Drift schema v2 (9 tables, v1→v2 migration), generated database.g.dart
-  data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs
-  state/               Riverpod providers (active project, tag filter); TabsController (tabs, edits, send,
+  app.dart             MaterialApp.router; routes are screens (/, /environments, /settings); tabs are state
+  data/db/             Drift schema v3 (9 tables, v1→v2→v3 migrations), generated database.g.dart
+  data/secrets/        SecretStore (in-memory cache, change notifier) over the keychain or memory
+  data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
+                       Environment (environments, variables of every scope, folder auth)
+  state/               Riverpod providers (active project and environment, variable chain, tag filter); TabsController (tabs, edits, send,
                        history; detach/reattach/sync when saved requests change outside their tab)
   features/
     shell/             workspace page: title bar, shortcuts, sidebar, tab strip, split, status bar
-    request/           URL bar (cURL paste), tag row, params/headers/body/auth/settings editors, save dialog
+    request/           URL bar (cURL paste, autocomplete, hover), tag row, params/headers/body/auth/vars/settings
+                       editors, save dialog
+    environments/      title bar switcher, Environments screen, keychain banner
+    variables/         variables editor (table and bulk), folder settings dialog, autocomplete and hover helpers
     response/          status, timing, size, body (pretty/raw, wrap), headers, cookies, timeline
     sidebar/           project switcher and manage dialog; collections tree (menus, inline rename, drag and
                        drop, ⌥↑/⌥↓, tag filter); history list
@@ -82,6 +87,19 @@ such a list re-spreads that list's keys once.
 
 `RequestSpec.tags` is the source; every save copies it into `request_tags` (lower-case, 1–24 of `a-z 0-9 - _`), so
 the sidebar filter and tag counts are indexed queries.
+
+### Variables and secrets
+
+`variableChainProvider(collectionId)` builds the chain for a request: the active environment, then each folder from
+the request's own folder up to the top, then the project's globals. `RequestBuilder` puts the request's own
+variables in front. Within one kind, scopes keep their order, so the nearest folder wins.
+
+Secret values never go into SQLite. `variables.value` is `NULL` for a secret, and request-local secret values are
+taken out of `spec_json` and `open_tabs.spec_json` before writing. Values live in the OS keychain as one item
+(`reqly/secrets`) holding a JSON map keyed `reqly/var/<variableId>`, `reqly/req/<requestId>` and
+`reqly/tab/<tabId>`. `SecretStore` reads it once at launch and keeps it in memory, so building a request never waits
+on the keychain. If the keychain cannot be read, the store is not `ready`: nothing is written or deleted, a banner
+offers Retry, and sends warn about secrets that have no value.
 
 ### Send pipeline
 
@@ -122,6 +140,7 @@ These rules are already in place:
 - TLS verification is on by default. Turning it off, per request, shows a warning banner on that request.
 - Redirects to another origin drop credentials.
 - History never stores environment secrets, because they are not in the spec.
+- Secret values are kept in the OS keychain only and are never logged.
 - There is no logging of request or response content.
 
 ## Commands

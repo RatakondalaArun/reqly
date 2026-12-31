@@ -10,7 +10,10 @@ and send it. You can save it into a folder later.
 
 - Quick requests in tabs with GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS
 - Params kept in step with the URL; headers; JSON, text, XML, form and multipart bodies
-- Basic, Bearer and API key auth, inherited from folders
+- Basic, Bearer and API key auth, set on folders and inherited by their requests
+- Environments per project with a title bar switcher, globals, folder and request variables, `{{` autocomplete
+  and hover values
+- Secret variables kept in the system keychain, masked on screen
 - Per-request timeout, redirect and TLS settings
 - Paste a `curl` command into the URL bar to fill every field (Undo and Save in the toast)
 - Command palette (⌘K / Ctrl+K): commands, saved requests, theme. Paste a `curl` command to create a request.
@@ -19,7 +22,7 @@ and send it. You can save it into a folder later.
 - Light, Dark and Auto (follow the system) themes
 - Copy a request as `curl`
 
-Environments, Postman and OpenAPI import, and the collection runner are planned. See
+Postman and OpenAPI import, and the collection runner are planned. See
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Keyboard
@@ -32,6 +35,8 @@ Environments, Postman and OpenAPI import, and the collection runner are planned.
 | ⌘S / Ctrl+S | Save |
 | ⌘W / Ctrl+W | Close tab |
 | ⌘L / Ctrl+L | Focus URL |
+| ⌘E / Ctrl+E | Switch environment |
+| ⇧⌘E / Ctrl+Shift+E | Manage environments |
 | Esc | Cancel a running request |
 
 ## Build
@@ -63,5 +68,7 @@ Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make chec
 - TLS verification is on unless you turn it off for a request, and the app then shows a warning.
 - Credentials are not forwarded on redirects to another host.
 - History keeps `{{variables}}`, not their values.
+- Secret values are stored in the system keychain (macOS Keychain, Windows Credential Manager, libsecret), never
+  in the Reqly database. They are masked on screen and in autocomplete.
 
 Fonts: Inter and JetBrains Mono, both under the SIL Open Font License (see `packages/reqly_ui/fonts/`).

@@ -1500,6 +1500,15 @@ class $EnvironmentsTable extends Environments with TableInfo<$EnvironmentsTable,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<String> color = GeneratedColumn<String>(
+    'color',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sortKeyMeta = const VerificationMeta('sortKey');
   @override
   late final GeneratedColumn<String> sortKey = GeneratedColumn<String>(
@@ -1529,7 +1538,7 @@ class $EnvironmentsTable extends Environments with TableInfo<$EnvironmentsTable,
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, projectId, name, sortKey, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [id, projectId, name, color, sortKey, createdAt, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1551,6 +1560,9 @@ class $EnvironmentsTable extends Environments with TableInfo<$EnvironmentsTable,
       context.handle(_nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('color')) {
+      context.handle(_colorMeta, color.isAcceptableOrUnknown(data['color']!, _colorMeta));
     }
     if (data.containsKey('sort_key')) {
       context.handle(_sortKeyMeta, sortKey.isAcceptableOrUnknown(data['sort_key']!, _sortKeyMeta));
@@ -1577,6 +1589,7 @@ class $EnvironmentsTable extends Environments with TableInfo<$EnvironmentsTable,
       id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       projectId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}project_id']),
       name: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      color: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}color']),
       sortKey: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sort_key'])!,
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
@@ -1593,6 +1606,9 @@ class Environment extends DataClass implements Insertable<Environment> {
   final String id;
   final String? projectId;
   final String name;
+
+  /// Swatch name (`green`, `amber`, …) for the switcher dot. Added in v3.
+  final String? color;
   final String sortKey;
   final int createdAt;
   final int updatedAt;
@@ -1600,6 +1616,7 @@ class Environment extends DataClass implements Insertable<Environment> {
     required this.id,
     this.projectId,
     required this.name,
+    this.color,
     required this.sortKey,
     required this.createdAt,
     required this.updatedAt,
@@ -1612,6 +1629,9 @@ class Environment extends DataClass implements Insertable<Environment> {
       map['project_id'] = Variable<String>(projectId);
     }
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<String>(color);
+    }
     map['sort_key'] = Variable<String>(sortKey);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -1623,6 +1643,7 @@ class Environment extends DataClass implements Insertable<Environment> {
       id: Value(id),
       projectId: projectId == null && nullToAbsent ? const Value.absent() : Value(projectId),
       name: Value(name),
+      color: color == null && nullToAbsent ? const Value.absent() : Value(color),
       sortKey: Value(sortKey),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -1635,6 +1656,7 @@ class Environment extends DataClass implements Insertable<Environment> {
       id: serializer.fromJson<String>(json['id']),
       projectId: serializer.fromJson<String?>(json['projectId']),
       name: serializer.fromJson<String>(json['name']),
+      color: serializer.fromJson<String?>(json['color']),
       sortKey: serializer.fromJson<String>(json['sortKey']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
@@ -1647,6 +1669,7 @@ class Environment extends DataClass implements Insertable<Environment> {
       'id': serializer.toJson<String>(id),
       'projectId': serializer.toJson<String?>(projectId),
       'name': serializer.toJson<String>(name),
+      'color': serializer.toJson<String?>(color),
       'sortKey': serializer.toJson<String>(sortKey),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
@@ -1657,6 +1680,7 @@ class Environment extends DataClass implements Insertable<Environment> {
     String? id,
     Value<String?> projectId = const Value.absent(),
     String? name,
+    Value<String?> color = const Value.absent(),
     String? sortKey,
     int? createdAt,
     int? updatedAt,
@@ -1664,6 +1688,7 @@ class Environment extends DataClass implements Insertable<Environment> {
     id: id ?? this.id,
     projectId: projectId.present ? projectId.value : this.projectId,
     name: name ?? this.name,
+    color: color.present ? color.value : this.color,
     sortKey: sortKey ?? this.sortKey,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1673,6 +1698,7 @@ class Environment extends DataClass implements Insertable<Environment> {
       id: data.id.present ? data.id.value : this.id,
       projectId: data.projectId.present ? data.projectId.value : this.projectId,
       name: data.name.present ? data.name.value : this.name,
+      color: data.color.present ? data.color.value : this.color,
       sortKey: data.sortKey.present ? data.sortKey.value : this.sortKey,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1685,6 +1711,7 @@ class Environment extends DataClass implements Insertable<Environment> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('name: $name, ')
+          ..write('color: $color, ')
           ..write('sortKey: $sortKey, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -1693,7 +1720,7 @@ class Environment extends DataClass implements Insertable<Environment> {
   }
 
   @override
-  int get hashCode => Object.hash(id, projectId, name, sortKey, createdAt, updatedAt);
+  int get hashCode => Object.hash(id, projectId, name, color, sortKey, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1701,6 +1728,7 @@ class Environment extends DataClass implements Insertable<Environment> {
           other.id == this.id &&
           other.projectId == this.projectId &&
           other.name == this.name &&
+          other.color == this.color &&
           other.sortKey == this.sortKey &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -1710,6 +1738,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
   final Value<String> id;
   final Value<String?> projectId;
   final Value<String> name;
+  final Value<String?> color;
   final Value<String> sortKey;
   final Value<int> createdAt;
   final Value<int> updatedAt;
@@ -1718,6 +1747,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
     this.id = const Value.absent(),
     this.projectId = const Value.absent(),
     this.name = const Value.absent(),
+    this.color = const Value.absent(),
     this.sortKey = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1727,6 +1757,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
     required String id,
     this.projectId = const Value.absent(),
     required String name,
+    this.color = const Value.absent(),
     this.sortKey = const Value.absent(),
     required int createdAt,
     required int updatedAt,
@@ -1739,6 +1770,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
     Expression<String>? id,
     Expression<String>? projectId,
     Expression<String>? name,
+    Expression<String>? color,
     Expression<String>? sortKey,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
@@ -1748,6 +1780,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
       if (id != null) 'id': id,
       if (projectId != null) 'project_id': projectId,
       if (name != null) 'name': name,
+      if (color != null) 'color': color,
       if (sortKey != null) 'sort_key': sortKey,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1759,6 +1792,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
     Value<String>? id,
     Value<String?>? projectId,
     Value<String>? name,
+    Value<String?>? color,
     Value<String>? sortKey,
     Value<int>? createdAt,
     Value<int>? updatedAt,
@@ -1768,6 +1802,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
       id: id ?? this.id,
       projectId: projectId ?? this.projectId,
       name: name ?? this.name,
+      color: color ?? this.color,
       sortKey: sortKey ?? this.sortKey,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1786,6 +1821,9 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<String>(color.value);
     }
     if (sortKey.present) {
       map['sort_key'] = Variable<String>(sortKey.value);
@@ -1808,6 +1846,7 @@ class EnvironmentsCompanion extends UpdateCompanion<Environment> {
           ..write('id: $id, ')
           ..write('projectId: $projectId, ')
           ..write('name: $name, ')
+          ..write('color: $color, ')
           ..write('sortKey: $sortKey, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1972,7 +2011,7 @@ class VariableRow extends DataClass implements Insertable<VariableRow> {
   /// `global`, `environment` or `collection`.
   final String scope;
 
-  /// Environment or collection id; null for global.
+  /// Environment id, collection id, or (for `global`) the project id.
   final String? scopeId;
   final String key;
   final String? value;
@@ -4750,6 +4789,7 @@ typedef $$EnvironmentsTableCreateCompanionBuilder =
       required String id,
       Value<String?> projectId,
       required String name,
+      Value<String?> color,
       Value<String> sortKey,
       required int createdAt,
       required int updatedAt,
@@ -4760,6 +4800,7 @@ typedef $$EnvironmentsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String?> projectId,
       Value<String> name,
+      Value<String?> color,
       Value<String> sortKey,
       Value<int> createdAt,
       Value<int> updatedAt,
@@ -4793,6 +4834,9 @@ class $$EnvironmentsTableFilterComposer extends Composer<_$AppDatabase, $Environ
   ColumnFilters<String> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get name => $composableBuilder(column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get sortKey =>
       $composableBuilder(column: $table.sortKey, builder: (column) => ColumnFilters(column));
@@ -4835,6 +4879,9 @@ class $$EnvironmentsTableOrderingComposer extends Composer<_$AppDatabase, $Envir
   ColumnOrderings<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get sortKey =>
       $composableBuilder(column: $table.sortKey, builder: (column) => ColumnOrderings(column));
 
@@ -4874,6 +4921,8 @@ class $$EnvironmentsTableAnnotationComposer extends Composer<_$AppDatabase, $Env
   GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get name => $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get color => $composableBuilder(column: $table.color, builder: (column) => column);
 
   GeneratedColumn<String> get sortKey => $composableBuilder(column: $table.sortKey, builder: (column) => column);
 
@@ -4928,6 +4977,7 @@ class $$EnvironmentsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String?> projectId = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> color = const Value.absent(),
                 Value<String> sortKey = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
@@ -4936,6 +4986,7 @@ class $$EnvironmentsTableTableManager
                 id: id,
                 projectId: projectId,
                 name: name,
+                color: color,
                 sortKey: sortKey,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4946,6 +4997,7 @@ class $$EnvironmentsTableTableManager
                 required String id,
                 Value<String?> projectId = const Value.absent(),
                 required String name,
+                Value<String?> color = const Value.absent(),
                 Value<String> sortKey = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
@@ -4954,6 +5006,7 @@ class $$EnvironmentsTableTableManager
                 id: id,
                 projectId: projectId,
                 name: name,
+                color: color,
                 sortKey: sortKey,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

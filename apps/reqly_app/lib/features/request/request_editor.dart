@@ -6,10 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_core/reqly_core.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../data/db/database.dart' show Collection;
 import '../../data/repositories/repositories.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
+import '../variables/folder_settings_dialog.dart';
+import '../variables/variables_editor.dart';
 import '../workspace/workspace_actions.dart';
+import 'auth_editor.dart';
 import 'request_actions.dart';
 
 List<RqKvRow> toRows(List<KeyValue> list) => [
@@ -20,12 +24,12 @@ List<KeyValue> fromRows(List<RqKvRow> rows) => [
   for (final r in rows) KeyValue(id: r.id, key: r.key, value: r.value, enabled: r.enabled),
 ];
 
-enum RequestSection { params, headers, body, auth, settings }
+enum RequestSection { params, headers, body, auth, vars, settings }
 
 /// Lets shortcuts focus the URL field of the active tab.
 final urlFocusNode = FocusNode(debugLabel: 'url');
 
-/// URL bar plus the Params / Headers / Body / Auth / Settings tabs.
+/// URL bar plus the Params / Headers / Body / Auth / Vars / Settings tabs.
 class RequestEditor extends ConsumerStatefulWidget {
   const RequestEditor({super.key, required this.tabId});
 
@@ -46,8 +50,10 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
     final spec = tab.spec;
     final tabs = ref.read(tabsProvider.notifier);
     void update(RequestSpec Function(RequestSpec) f) => tabs.updateSpec(tab.id, f);
-    final chain = ref.watch(variableChainProvider);
+    final chain = ref.watch(variableChainProvider(spec.collectionId));
     bool isKnown(String name) => chain.lookup(name) != null || spec.variables.any((v) => v.enabled && v.key == name);
+    List<RqVariableOption> options() => variableOptions(chain, spec.variables);
+    final varCount = spec.variables.where((v) => v.key.trim().isNotEmpty).length;
 
     // Derived from the URL, so requests saved before path variables existed
     // still show their rows.
@@ -60,7 +66,12 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _UrlBar(tab: tab, isKnown: isKnown),
+          _UrlBar(
+            tab: tab,
+            isKnown: isKnown,
+            options: options,
+            describe: (name) => variableCard(name, chain, spec.variables),
+          ),
           if (!tab.isQuick)
             Padding(
               padding: const EdgeInsets.fromLTRB(RqSpace.l, 0, RqSpace.l, RqSpace.m),
@@ -96,6 +107,7 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                 'Auth',
                 badge: spec.auth is InheritAuth || spec.auth is NoAuth ? null : spec.auth.type,
               ),
+              RqSegment(RequestSection.vars, 'Vars', badge: varCount > 0 ? '$varCount' : null),
               const RqSegment(RequestSection.settings, 'Settings'),
             ],
             value: _section,
@@ -113,6 +125,7 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                       rows: toRows(spec.params),
                       newId: newId,
                       isKnownVariable: isKnown,
+                      variableOptions: options,
                       onChanged: (rows) => update((s) {
                         final params = fromRows(rows);
                         return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
@@ -127,6 +140,7 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                         newId: newId,
                         keyHint: 'Variable',
                         isKnownVariable: isKnown,
+                        variableOptions: options,
                         fixedKeys: true,
                         onChanged: (rows) => update((s) => s.copyWith(pathParams: fromRows(rows))),
                       ),
@@ -140,6 +154,7 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                   newId: newId,
                   keyHint: 'Header',
                   isKnownVariable: isKnown,
+                  variableOptions: options,
                   onChanged: (rows) => update((s) => s.copyWith(headers: fromRows(rows))),
                 ),
               ),
@@ -149,10 +164,27 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
                 onChanged: (b) => update((s) => s.copyWith(body: b)),
               ),
               RequestSection.auth => _scroll(
-                _AuthEditor(
+                AuthEditor(
                   auth: spec.auth,
-                  quick: tab.isQuick && spec.collectionId == null,
                   onChanged: (a) => update((s) => s.copyWith(auth: a)),
+                  inheritNote: _InheritedAuthNote(collectionId: spec.collectionId),
+                ),
+              ),
+              RequestSection.vars => _scroll(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    VariablesEditor(
+                      variables: spec.variables,
+                      options: () => variableOptions(chain),
+                      onChanged: (v) => update((s) => s.copyWith(variables: v)),
+                    ),
+                    const SizedBox(height: RqSpace.m),
+                    Text(
+                      'Request variables win over environment, folder and global ones.',
+                      style: RqText.of(context).caption,
+                    ),
+                  ],
                 ),
               ),
               RequestSection.settings => _scroll(
@@ -173,10 +205,12 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
 }
 
 class _UrlBar extends ConsumerStatefulWidget {
-  const _UrlBar({required this.tab, required this.isKnown});
+  const _UrlBar({required this.tab, required this.isKnown, required this.options, required this.describe});
 
   final RequestTab tab;
   final bool Function(String) isKnown;
+  final List<RqVariableOption> Function() options;
+  final Widget? Function(String name) describe;
 
   @override
   ConsumerState<_UrlBar> createState() => _UrlBarState();
@@ -306,16 +340,26 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
                   Expanded(
                     child: CallbackShortcuts(
                       bindings: {const SingleActivator(LogicalKeyboardKey.enter): () => tabs.send(tab.id)},
-                      child: RqTextField(
+                      child: RqVariableHover(
                         controller: _url,
-                        focusNode: urlFocusNode,
-                        mono: true,
-                        borderless: true,
-                        height: RqSize.controlLarge - 2,
-                        hint: 'Enter a URL or paste a cURL command',
-                        semanticLabel: 'Request URL',
-                        focusOutline: false,
-                        onChanged: _onChanged,
+                        describe: widget.describe,
+                        child: RqVariableAutocomplete(
+                          controller: _url,
+                          focusNode: urlFocusNode,
+                          options: widget.options,
+                          onInserted: _onChanged,
+                          child: RqTextField(
+                            controller: _url,
+                            focusNode: urlFocusNode,
+                            mono: true,
+                            borderless: true,
+                            height: RqSize.controlLarge - 2,
+                            hint: 'Enter a URL or paste a cURL command',
+                            semanticLabel: 'Request URL',
+                            focusOutline: false,
+                            onChanged: _onChanged,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -586,153 +630,6 @@ class _MultipartEditor extends StatelessWidget {
   }
 }
 
-enum _AuthKind { inherit, none, basic, bearer, apiKey }
-
-class _AuthEditor extends StatelessWidget {
-  const _AuthEditor({required this.auth, required this.quick, required this.onChanged});
-
-  final AuthConfig auth;
-  final bool quick;
-  final ValueChanged<AuthConfig> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = RqText.of(context);
-    final kind = switch (auth) {
-      InheritAuth() => _AuthKind.inherit,
-      NoAuth() => _AuthKind.none,
-      BasicAuth() => _AuthKind.basic,
-      BearerAuth() => _AuthKind.bearer,
-      ApiKeyAuth() => _AuthKind.apiKey,
-    };
-    Widget field(String label, String value, ValueChanged<String> onChanged, {bool secret = false, String? hint}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: RqSpace.l),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RqSectionLabel(label),
-              const SizedBox(height: RqSpace.s),
-              _AuthField(value: value, onChanged: onChanged, secret: secret, hint: hint),
-            ],
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RqSegmented<_AuthKind>(
-          semanticLabel: 'Auth type',
-          segments: const [
-            RqSegment(_AuthKind.inherit, 'Inherit'),
-            RqSegment(_AuthKind.none, 'None'),
-            RqSegment(_AuthKind.basic, 'Basic'),
-            RqSegment(_AuthKind.bearer, 'Bearer'),
-            RqSegment(_AuthKind.apiKey, 'API key'),
-          ],
-          value: kind,
-          onChanged: (k) => onChanged(switch (k) {
-            _AuthKind.inherit => const InheritAuth(),
-            _AuthKind.none => const NoAuth(),
-            _AuthKind.basic => const BasicAuth(username: '', password: ''),
-            _AuthKind.bearer => const BearerAuth(token: ''),
-            _AuthKind.apiKey => const ApiKeyAuth(name: 'X-API-Key', value: ''),
-          }),
-        ),
-        const SizedBox(height: RqSpace.xl),
-        ...switch (auth) {
-          InheritAuth() => [
-            Text(
-              quick
-                  ? 'Quick requests have no folder to inherit from, so no auth is sent.'
-                  : 'Uses the auth of the nearest folder that sets one.',
-              style: t.caption,
-            ),
-          ],
-          NoAuth() => [Text('No auth is sent.', style: t.caption)],
-          BasicAuth(:final username, :final password) => [
-            field('Username', username, (v) => onChanged(BasicAuth(username: v, password: password))),
-            field('Password', password, (v) => onChanged(BasicAuth(username: username, password: v)), secret: true),
-          ],
-          BearerAuth(:final token, :final prefix) => [
-            field(
-              'Token',
-              token,
-              (v) => onChanged(BearerAuth(token: v, prefix: prefix)),
-              secret: true,
-              hint: '{{token}}',
-            ),
-            field('Prefix', prefix, (v) => onChanged(BearerAuth(token: token, prefix: v))),
-          ],
-          ApiKeyAuth(:final name, :final value, :final placement) => [
-            field('Name', name, (v) => onChanged(ApiKeyAuth(name: v, value: value, placement: placement))),
-            field(
-              'Value',
-              value,
-              (v) => onChanged(ApiKeyAuth(name: name, value: v, placement: placement)),
-              secret: true,
-            ),
-            RqSegmented<ApiKeyPlacement>(
-              semanticLabel: 'Send API key in',
-              segments: const [RqSegment(ApiKeyPlacement.header, 'Header'), RqSegment(ApiKeyPlacement.query, 'Query')],
-              value: placement,
-              onChanged: (p) => onChanged(ApiKeyAuth(name: name, value: value, placement: p)),
-            ),
-          ],
-        },
-      ],
-    );
-  }
-}
-
-class _AuthField extends StatefulWidget {
-  const _AuthField({required this.value, required this.onChanged, this.secret = false, this.hint});
-
-  final String value;
-  final ValueChanged<String> onChanged;
-  final bool secret;
-  final String? hint;
-
-  @override
-  State<_AuthField> createState() => _AuthFieldState();
-}
-
-class _AuthFieldState extends State<_AuthField> {
-  late final _c = RqVariableController(text: widget.value);
-  late bool _hidden = widget.secret;
-
-  @override
-  void didUpdateWidget(_AuthField old) {
-    super.didUpdateWidget(old);
-    if (widget.value != _c.text) _c.text = widget.value;
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 420,
-    child: RqTextField(
-      controller: _c,
-      mono: true,
-      obscure: _hidden,
-      hint: widget.hint,
-      onChanged: widget.onChanged,
-      suffix: widget.secret
-          ? RqIconButton(
-              icon: _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-              tooltip: _hidden ? 'Show' : 'Hide',
-              size: 26,
-              onPressed: () => setState(() => _hidden = !_hidden),
-            )
-          : null,
-    ),
-  );
-}
-
 class _SettingsEditor extends StatelessWidget {
   const _SettingsEditor({required this.settings, required this.defaults, required this.onChanged});
 
@@ -849,4 +746,87 @@ class _NumberFieldState extends State<_NumberField> {
     decoration: InputDecoration(hintText: widget.hint),
     onChanged: (v) => widget.onChanged(v.isEmpty ? null : int.tryParse(v)),
   );
+}
+
+/// Under Inherit: which folder supplies auth, with a link to its settings.
+class _InheritedAuthNote extends ConsumerWidget {
+  const _InheritedAuthNote({required this.collectionId});
+
+  final String? collectionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = RqText.of(context);
+    final c = RqColors.of(context);
+    if (collectionId == null) {
+      return Text('Requests at the top level have no folder to inherit from, so no auth is sent.', style: t.caption);
+    }
+    final tree = ref.watch(workspaceTreeProvider).value;
+    final folders = {for (final (f, _) in tree?.flatFolders ?? const <(Collection, int)>[]) f.id: f};
+    Collection? source;
+    AuthConfig? auth;
+    String? id = collectionId;
+    final seen = <String>{};
+    while (id != null && seen.add(id)) {
+      final f = folders[id];
+      if (f == null) break;
+      if (f.authJson != null) {
+        final a = AuthConfig.fromJson((jsonDecode(f.authJson!) as Map).cast<String, Object?>());
+        if (a is! InheritAuth) {
+          source = f;
+          auth = a;
+          break;
+        }
+      }
+      id = f.parentId;
+    }
+    final own = folders[collectionId];
+    final summary = switch (auth) {
+      BearerAuth(:final token) => 'Bearer $token',
+      BasicAuth(:final username) => 'Basic · $username',
+      ApiKeyAuth(:final name) => 'API key · $name',
+      NoAuth() => 'No auth',
+      _ => null,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: RqSpace.m, vertical: RqSpace.s + 1),
+      decoration: BoxDecoration(
+        color: c.raised,
+        borderRadius: RqRadius.mAll,
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.subdirectory_arrow_right, size: 14, color: c.muted),
+          const SizedBox(width: RqSpace.s),
+          Expanded(
+            child: source == null
+                ? Text('No folder above this request sets auth, so none is sent.', style: t.caption)
+                : Text.rich(
+                    TextSpan(
+                      style: t.caption,
+                      children: [
+                        const TextSpan(text: 'Inherited from folder '),
+                        TextSpan(
+                          text: source.name,
+                          style: t.caption.copyWith(color: c.text, fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: ' · $summary'),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+          ),
+          if (source ?? own case final target?)
+            RqButton(
+              label: source == null ? 'Set on folder' : 'Edit folder',
+              size: RqButtonSize.compact,
+              variant: RqButtonVariant.ghost,
+              onPressed: () => showFolderSettings(context, ref, target),
+            ),
+        ],
+      ),
+    );
+  }
 }

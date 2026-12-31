@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import 'features/environments/environments_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shell/workspace_page.dart';
 import 'state/providers.dart';
@@ -13,6 +14,10 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: '/',
       pageBuilder: (_, _) => const NoTransitionPage(child: WorkspacePage()),
+    ),
+    GoRoute(
+      path: '/environments',
+      pageBuilder: (_, state) => NoTransitionPage(child: EnvironmentsPage(select: state.uri.queryParameters['select'])),
     ),
     GoRoute(
       path: '/settings',

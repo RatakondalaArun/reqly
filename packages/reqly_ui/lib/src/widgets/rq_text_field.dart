@@ -16,7 +16,8 @@ class RqVariableController extends TextEditingController {
   /// Colours URL path variables (`/users/:id`, `/users/{id}`).
   final bool pathParams;
 
-  static final RegExp _ref = RegExp(r'\{\{\s*([^{}\s][^{}]*?)\s*\}\}');
+  /// A `{{name}}` reference; group 1 is the name.
+  static final RegExp refPattern = RegExp(r'\{\{\s*([^{}\s][^{}]*?)\s*\}\}');
   static final RegExp _path = RegExp(
     r'(?<=[^/]/)(?::[A-Za-z_][A-Za-z0-9_\-]*|\{[A-Za-z_][A-Za-z0-9_\-]*\})(?=[/.;?#]|$)',
   );
@@ -30,7 +31,7 @@ class RqVariableController extends TextEditingController {
       return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
     }
     final marks = <(int, int, Color)>[];
-    for (final m in _ref.allMatches(source)) {
+    for (final m in refPattern.allMatches(source)) {
       final name = m.group(1)!;
       final known = name.startsWith(r'$') || (isKnown?.call(name) ?? true);
       marks.add((m.start, m.end, known ? c.variable : c.variableMissing));

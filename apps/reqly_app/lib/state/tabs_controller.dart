@@ -272,7 +272,7 @@ class TabsController extends Notifier<TabsState> {
     final ResolvedRequest resolved;
     try {
       final inherited = await ref.read(workspaceRepositoryProvider).inheritedAuth(spec.collectionId);
-      resolved = builder.resolve(spec, ref.read(variableChainProvider), inheritedAuth: inherited);
+      resolved = builder.resolve(spec, ref.read(variableChainProvider(spec.collectionId)), inheritedAuth: inherited);
     } on RequestBuildException catch (e) {
       _replace(
         id,
