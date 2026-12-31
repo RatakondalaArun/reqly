@@ -3,6 +3,7 @@ library;
 
 export 'src/http/cookie_parser.dart';
 export 'src/http/io_request_executor.dart';
+export 'src/http/path_params.dart';
 export 'src/http/request_builder.dart';
 export 'src/http/request_executor.dart';
 export 'src/http/resolved_request.dart';

@@ -115,7 +115,7 @@ class _TabState extends State<_Tab> {
           onTertiaryTapUp: (_) => widget.onClose(),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 220, minWidth: 120),
-            padding: const EdgeInsets.only(left: RqSpace.l, right: RqSpace.xs),
+            padding: const EdgeInsets.only(left: RqSpace.l, right: RqSpace.s),
             decoration: BoxDecoration(
               color: widget.active ? c.panel : (_hover ? c.panel.withValues(alpha: 0.5) : Colors.transparent),
               border: Border(
@@ -139,7 +139,7 @@ class _TabState extends State<_Tab> {
                     ),
                   ),
                 ),
-                const SizedBox(width: RqSpace.xs),
+                const SizedBox(width: RqSpace.m),
                 SizedBox(
                   width: 22,
                   child: item.dirty && !_hover

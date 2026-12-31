@@ -25,6 +25,7 @@ class RequestSpec {
     this.method = HttpMethod.get,
     this.url = '',
     this.params = const [],
+    this.pathParams = const [],
     this.headers = const [],
     this.body = const NoBody(),
     this.auth = const InheritAuth(),
@@ -54,6 +55,7 @@ class RequestSpec {
       method: HttpMethod.parse(json.str('method') ?? 'GET'),
       url: json.str('url') ?? '',
       params: json.mapList('params').map(KeyValue.fromJson).toList(),
+      pathParams: json.mapList('pathParams').map(KeyValue.fromJson).toList(),
       headers: json.mapList('headers').map(KeyValue.fromJson).toList(),
       body: RequestBody.fromJson(json.obj('body')),
       auth: AuthConfig.fromJson(json.obj('auth')),
@@ -78,6 +80,10 @@ class RequestSpec {
   /// in step with [params] by the editor (see `UrlQuery`).
   final String url;
   final List<KeyValue> params;
+
+  /// Values for `:name` / `{name}` path segments, one row per name, kept in
+  /// step with [url] by the editor (see `PathParams`).
+  final List<KeyValue> pathParams;
   final List<KeyValue> headers;
   final RequestBody body;
   final AuthConfig auth;
@@ -115,6 +121,7 @@ class RequestSpec {
     HttpMethod? method,
     String? url,
     List<KeyValue>? params,
+    List<KeyValue>? pathParams,
     List<KeyValue>? headers,
     RequestBody? body,
     AuthConfig? auth,
@@ -135,6 +142,7 @@ class RequestSpec {
     method: method ?? this.method,
     url: url ?? this.url,
     params: params ?? this.params,
+    pathParams: pathParams ?? this.pathParams,
     headers: headers ?? this.headers,
     body: body ?? this.body,
     auth: auth ?? this.auth,
@@ -158,6 +166,7 @@ class RequestSpec {
     'method': method.label,
     'url': url,
     'params': [for (final p in params) p.toJson()],
+    if (pathParams.isNotEmpty) 'pathParams': [for (final p in pathParams) p.toJson()],
     'headers': [for (final h in headers) h.toJson()],
     'body': body.toJson(),
     'auth': auth.toJson(),

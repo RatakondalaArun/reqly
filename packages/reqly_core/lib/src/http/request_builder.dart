@@ -10,6 +10,7 @@ import '../model/request_settings.dart';
 import '../model/request_spec.dart';
 import '../model/variable.dart';
 import '../variables/variable_resolver.dart';
+import 'path_params.dart';
 import 'resolved_request.dart';
 import 'url_query.dart';
 
@@ -59,7 +60,19 @@ class RequestBuilder {
     }
     final (rawBase, rawQuery) = UrlQuery.split(rawUrl);
     final rows = spec.params.isNotEmpty ? spec.params : UrlQuery.parse(rawQuery);
-    var base = sub(rawBase).trim();
+    // Path variables first, so a value can itself use {{variables}}. Rows are
+    // re-synced with the URL in case the stored list is stale.
+    final pathRows = {for (final p in PathParams.sync(rawBase, spec.pathParams)) p.key: p};
+    final emptyPath = <String>[];
+    final withPath = PathParams.apply(rawBase, (name) {
+      final value = sub(pathRows[name]?.value ?? '');
+      if (value.isEmpty) {
+        if (!emptyPath.contains(name)) emptyPath.add(name);
+        return null;
+      }
+      return _encodePathSegment(value);
+    });
+    var base = sub(withPath).trim();
     if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(base)) {
       base = 'http://$base';
     }
@@ -152,6 +165,9 @@ class RequestBuilder {
       );
     }
 
+    for (final name in emptyPath.reversed) {
+      warnings.insert(0, 'Path variable :$name has no value, so it was sent as written.');
+    }
     for (final name in missing) {
       warnings.insert(0, '{{$name}} is not defined in any scope.');
     }
@@ -180,6 +196,25 @@ class RequestBuilder {
   }
 
   static final RegExp _escaped = RegExp('%[0-9A-Fa-f]{2}');
+
+  /// Encodes a path segment value: `/`, `?`, `#` and spaces are escaped;
+  /// existing `%XX` escapes are kept.
+  static String _encodePathSegment(String s) {
+    final buf = StringBuffer();
+    var i = 0;
+    while (i < s.length) {
+      final m = _escaped.matchAsPrefix(s, i);
+      if (m != null) {
+        buf.write(m.group(0));
+        i = m.end;
+        continue;
+      }
+      final ch = s[i];
+      buf.write(RegExp(r"[A-Za-z0-9\-._~!$&'()*+,;=:@]").hasMatch(ch) ? ch : Uri.encodeComponent(ch));
+      i += 1;
+    }
+    return buf.toString();
+  }
 
   static String _encodeComponent(String s) {
     final buf = StringBuffer();

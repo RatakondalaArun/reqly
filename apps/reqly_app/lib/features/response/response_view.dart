@@ -185,6 +185,13 @@ class _ResponseBodyState extends State<_ResponseBody> {
   String? _prettyText;
   bool _truncated = false;
   bool _binary = false;
+  final _folds = RqCodeFoldController();
+
+  @override
+  void dispose() {
+    _folds.dispose();
+    super.dispose();
+  }
 
   /// Bodies above this are shown as a prefix; the rest stays on disk.
   static const _displayLimit = 5 * 1024 * 1024;
@@ -313,6 +320,10 @@ class _ResponseBodyState extends State<_ResponseBody> {
                       selected: _wrap,
                       onPressed: () => setState(() => _wrap = !_wrap),
                     ),
+                    if (_language == RqCodeLanguage.json) ...[
+                      RqIconButton(icon: Icons.unfold_less, tooltip: 'Fold all', onPressed: _folds.collapseAll),
+                      RqIconButton(icon: Icons.unfold_more, tooltip: 'Unfold all', onPressed: _folds.expandAll),
+                    ],
                   ],
                 )
               : null,
@@ -338,7 +349,7 @@ class _ResponseBodyState extends State<_ResponseBody> {
                     )
                   : r.bodyBytes == 0
                   ? const RqEmptyState(title: 'Empty body')
-                  : RqCodeView(text: shown, language: _language, wrap: _wrap),
+                  : RqCodeView(text: shown, language: _language, wrap: _wrap, foldController: _folds),
             _ResSection.headers => _Pairs(pairs: r.headers),
             _ResSection.cookies =>
               r.cookies.isEmpty

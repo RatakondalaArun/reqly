@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 
+import '../../http/path_params.dart';
 import '../../http/url_query.dart';
 import '../../model/auth_config.dart';
 import '../../model/http_method.dart';
@@ -354,6 +355,7 @@ abstract final class CurlImporter {
       method: httpMethod ?? HttpMethod.get,
       url: url,
       params: UrlQuery.parse(query),
+      pathParams: PathParams.sync(url, const []),
       headers: kept,
       body: body,
       auth: auth,

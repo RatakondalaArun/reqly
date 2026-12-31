@@ -133,4 +133,66 @@ void main() {
     expect(find.textContaining('line0', findRichText: true), findsOneWidget);
     expect(find.textContaining('line49999', findRichText: true), findsNothing);
   });
+
+  test('fold ranges match brackets across lines and ignore strings', () {
+    final lines = '{\n  "a": [\n    1,\n    "}"\n  ],\n  "b": {}\n}'.split('\n');
+    expect(computeFoldRanges(lines), {0: 6, 1: 4});
+  });
+
+  testWidgets('folding hides lines and unfolding restores them', (tester) async {
+    const text = '{\n  "items": [\n    "alpha",\n    "beta"\n  ],\n  "n": 1\n}';
+    final folds = RqCodeFoldController();
+    await tester.pumpWidget(
+      _app(
+        SizedBox(
+          height: 400,
+          child: RqCodeView(text: text, language: RqCodeLanguage.json, foldController: folds),
+        ),
+      ),
+    );
+    expect(find.textContaining('alpha', findRichText: true), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.expand_more).at(1));
+    await tester.pump();
+    expect(find.textContaining('alpha', findRichText: true), findsNothing);
+    expect(find.text('2 lines'), findsOneWidget);
+    folds.expandAll();
+    await tester.pump();
+    expect(find.textContaining('alpha', findRichText: true), findsOneWidget);
+    folds.collapseAll();
+    await tester.pump();
+    expect(find.textContaining('alpha', findRichText: true), findsNothing);
+    expect(find.textContaining('"n"', findRichText: true), findsOneWidget, reason: 'outermost block stays open');
+  });
+
+  testWidgets('single-line text is vertically centred in the field', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        Center(
+          child: SizedBox(
+            width: 300,
+            child: RqTextField(controller: TextEditingController(text: 'all'), mono: true, borderless: true),
+          ),
+        ),
+      ),
+    );
+    final box = tester.getRect(find.byType(RqTextField));
+    final text = tester.getRect(find.byType(EditableText));
+    expect((text.center.dy - box.center.dy).abs(), lessThan(1.5));
+  });
+
+  testWidgets('single-line field draws no inner border under the app theme', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const Center(
+          child: SizedBox(width: 300, child: RqTextField(hint: 'Key')),
+        ),
+      ),
+    );
+    final decorator = tester.widget<InputDecorator>(find.byType(InputDecorator));
+    final d = decorator.decoration;
+    for (final b in [d.border, d.enabledBorder, d.focusedBorder]) {
+      expect(b == null || b == InputBorder.none || b.borderSide == BorderSide.none, isTrue);
+    }
+    expect(d.filled, isFalse);
+  });
 }

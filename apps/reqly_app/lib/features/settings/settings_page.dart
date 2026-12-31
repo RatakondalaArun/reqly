@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/providers.dart';
+import '../shell/app_title_bar.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -45,20 +46,12 @@ class SettingsPage extends ConsumerWidget {
         child: Scaffold(
           body: Column(
             children: [
-              Container(
-                height: RqSize.titleBar,
-                padding: const EdgeInsets.symmetric(horizontal: RqSpace.s),
-                decoration: BoxDecoration(
-                  color: c.bg,
-                  border: Border(bottom: BorderSide(color: c.line)),
-                ),
-                child: Row(
-                  children: [
-                    RqIconButton(icon: Icons.arrow_back, tooltip: 'Back (Esc)', onPressed: () => context.go('/')),
-                    const SizedBox(width: RqSpace.s),
-                    Text('Settings', style: t.bodyStrong),
-                  ],
-                ),
+              AppTitleBar(
+                children: [
+                  RqIconButton(icon: Icons.arrow_back, tooltip: 'Back (Esc)', onPressed: () => context.go('/')),
+                  const SizedBox(width: RqSpace.s),
+                  Text('Settings', style: t.bodyStrong),
+                ],
               ),
               Expanded(
                 child: ListView(

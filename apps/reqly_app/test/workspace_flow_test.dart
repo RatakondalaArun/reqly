@@ -80,6 +80,25 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
   });
 
+  testWidgets('path variables in the URL get an editable table', (tester) async {
+    final c = await pumpApp(tester);
+    await tester.enterText(find.byType(TextField).first, 'https://api.acme.dev/users/:id/posts/{postId}');
+    await tester.pump();
+    expect(find.text('PATH VARIABLES'), findsOneWidget);
+    expect(c.read(activeTabProvider)!.spec.pathParams.map((p) => p.key), ['id', 'postId']);
+
+    // Fields in order: URL, query draft key and value, then id key and value.
+    await tester.enterText(find.byType(TextField).at(4), '42');
+    await tester.pump();
+    expect(c.read(activeTabProvider)!.spec.pathParams.first.value, '42');
+
+    // Editing the URL keeps the value of a variable that stays.
+    await tester.enterText(find.byType(TextField).first, 'https://api.acme.dev/users/:id');
+    await tester.pump();
+    final rows = c.read(activeTabProvider)!.spec.pathParams;
+    expect(rows.map((p) => '${p.key}=${p.value}'), ['id=42']);
+  });
+
   testWidgets('⌘N opens a new quick request tab', (tester) async {
     final c = await pumpApp(tester);
     expect(c.read(tabsProvider).tabs, hasLength(1));

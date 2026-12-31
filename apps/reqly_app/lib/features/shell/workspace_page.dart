@@ -11,6 +11,7 @@ import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../response/response_view.dart';
 import '../sidebar/sidebar.dart';
+import 'app_title_bar.dart';
 
 class _NewTabIntent extends Intent {
   const _NewTabIntent();
@@ -190,52 +191,40 @@ class _TitleBar extends ConsumerWidget {
     final c = RqColors.of(context);
     final t = RqText.of(context);
     final mode = ref.watch(themeModeProvider);
-    return Container(
-      height: RqSize.titleBar,
-      padding: const EdgeInsets.symmetric(horizontal: RqSpace.l),
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(bottom: BorderSide(color: c.line)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.bolt, size: 16, color: c.accent),
-          const SizedBox(width: RqSpace.s),
-          Text('Reqly', style: t.bodyStrong),
-          const SizedBox(width: RqSpace.xl),
-          Expanded(
-            child: Align(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: _PaletteLauncher(onTap: () => openPalette(context, ref)),
-              ),
+    return AppTitleBar(
+      children: [
+        Icon(Icons.bolt, size: 16, color: c.accent),
+        const SizedBox(width: RqSpace.s),
+        Text('Reqly', style: t.bodyStrong),
+        const SizedBox(width: RqSpace.xl),
+        Expanded(
+          child: Align(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _PaletteLauncher(onTap: () => openPalette(context, ref)),
             ),
           ),
-          const SizedBox(width: RqSpace.xl),
-          RqSegmented<ThemeMode>(
-            semanticLabel: 'Theme',
-            iconOnly: true,
-            segments: const [
-              RqSegment(ThemeMode.light, 'Light', icon: Icons.light_mode_outlined, tooltip: 'Light theme'),
-              RqSegment(ThemeMode.dark, 'Dark', icon: Icons.dark_mode_outlined, tooltip: 'Dark theme'),
-              RqSegment(
-                ThemeMode.system,
-                'Auto',
-                icon: Icons.brightness_auto_outlined,
-                tooltip: 'Auto: follow the system',
-              ),
-            ],
-            value: mode,
-            onChanged: ref.read(themeModeProvider.notifier).set,
-          ),
-          const SizedBox(width: RqSpace.s),
-          RqIconButton(
-            icon: Icons.settings_outlined,
-            tooltip: 'Settings (⌘,)',
-            onPressed: () => context.go('/settings'),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: RqSpace.xl),
+        RqSegmented<ThemeMode>(
+          semanticLabel: 'Theme',
+          iconOnly: true,
+          segments: const [
+            RqSegment(ThemeMode.light, 'Light', icon: Icons.light_mode_outlined, tooltip: 'Light theme'),
+            RqSegment(ThemeMode.dark, 'Dark', icon: Icons.dark_mode_outlined, tooltip: 'Dark theme'),
+            RqSegment(
+              ThemeMode.system,
+              'Auto',
+              icon: Icons.brightness_auto_outlined,
+              tooltip: 'Auto: follow the system',
+            ),
+          ],
+          value: mode,
+          onChanged: ref.read(themeModeProvider.notifier).set,
+        ),
+        const SizedBox(width: RqSpace.s),
+        RqIconButton(icon: Icons.settings_outlined, tooltip: 'Settings (⌘,)', onPressed: () => context.go('/settings')),
+      ],
     );
   }
 }

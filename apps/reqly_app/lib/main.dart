@@ -8,11 +8,13 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/db/database.dart';
 import 'data/repositories/repositories.dart';
+import 'platform/native_titlebar.dart';
 import 'state/providers.dart';
 import 'state/tabs_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final titlebar = setUpNativeTitlebar();
 
   final db = AppDatabase(
     driftDatabase(
@@ -30,8 +32,10 @@ Future<void> main() async {
       projectIdProvider.overrideWithValue(projectId),
       themeModeProvider.overrideWith(() => ThemeModeController(theme)),
       tabsProvider.overrideWith(() => TabsController(restored)),
+      nativeTitlebarProvider.overrideWith(() => NativeTitlebarController(titlebar)),
     ],
   );
+  if (titlebar != null) watchFullscreen(container);
 
   // Save open tabs when the window closes.
   AppLifecycleListener(

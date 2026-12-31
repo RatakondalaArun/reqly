@@ -47,7 +47,10 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
     final chain = ref.watch(variableChainProvider);
     bool isKnown(String name) => chain.lookup(name) != null || spec.variables.any((v) => v.enabled && v.key == name);
 
-    final paramCount = spec.params.where((p) => p.enabled && !p.isBlank).length;
+    // Derived from the URL, so requests saved before path variables existed
+    // still show their rows.
+    final pathParams = PathParams.sync(spec.url, spec.pathParams);
+    final paramCount = spec.params.where((p) => p.enabled && !p.isBlank).length + pathParams.length;
     final headerCount = spec.headers.where((h) => h.enabled && h.key.isNotEmpty).length;
 
     return Container(
@@ -86,14 +89,34 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
           Expanded(
             child: switch (_section) {
               RequestSection.params => _scroll(
-                RqKeyValueEditor(
-                  rows: toRows(spec.params),
-                  newId: newId,
-                  isKnownVariable: isKnown,
-                  onChanged: (rows) => update((s) {
-                    final params = fromRows(rows);
-                    return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
-                  }),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const RqSectionLabel('Query parameters'),
+                    const SizedBox(height: RqSpace.s),
+                    RqKeyValueEditor(
+                      rows: toRows(spec.params),
+                      newId: newId,
+                      isKnownVariable: isKnown,
+                      onChanged: (rows) => update((s) {
+                        final params = fromRows(rows);
+                        return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
+                      }),
+                    ),
+                    if (pathParams.isNotEmpty) ...[
+                      const SizedBox(height: RqSpace.xl),
+                      const RqSectionLabel('Path variables'),
+                      const SizedBox(height: RqSpace.s),
+                      RqKeyValueEditor(
+                        rows: toRows(pathParams),
+                        newId: newId,
+                        keyHint: 'Variable',
+                        isKnownVariable: isKnown,
+                        fixedKeys: true,
+                        onChanged: (rows) => update((s) => s.copyWith(pathParams: fromRows(rows))),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               RequestSection.headers => _scroll(
@@ -145,13 +168,18 @@ class _UrlBar extends ConsumerStatefulWidget {
 }
 
 class _UrlBarState extends ConsumerState<_UrlBar> {
-  late final RqVariableController _url = RqVariableController(text: widget.tab.spec.url, isKnown: widget.isKnown);
+  late final RqVariableController _url = RqVariableController(
+    text: widget.tab.spec.url,
+    isKnown: widget.isKnown,
+    pathParams: true,
+  );
   String _last = '';
 
   @override
   void initState() {
     super.initState();
     _last = _url.text;
+    urlFocusNode.addListener(_onFocus);
   }
 
   @override
@@ -169,8 +197,13 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
     }
   }
 
+  void _onFocus() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    urlFocusNode.removeListener(_onFocus);
     _url.dispose();
     super.dispose();
   }
@@ -203,7 +236,14 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
         if (RequestActions.applyCurl(context, ref, widget.tab.id, command)) return;
       }
     }
-    tabs.updateSpec(widget.tab.id, (s) => s.copyWith(url: value, params: UrlQuery.paramsForUrl(value, s.params)));
+    tabs.updateSpec(
+      widget.tab.id,
+      (s) => s.copyWith(
+        url: value,
+        params: UrlQuery.paramsForUrl(value, s.params),
+        pathParams: PathParams.sync(value, s.pathParams),
+      ),
+    );
   }
 
   @override
@@ -223,7 +263,7 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
               decoration: BoxDecoration(
                 color: c.raised,
                 borderRadius: RqRadius.mAll,
-                border: Border.all(color: c.line),
+                border: Border.all(color: urlFocusNode.hasFocus ? c.accent : c.line),
               ),
               child: Row(
                 children: [
@@ -259,6 +299,7 @@ class _UrlBarState extends ConsumerState<_UrlBar> {
                         height: RqSize.controlLarge - 2,
                         hint: 'Enter a URL or paste a cURL command',
                         semanticLabel: 'Request URL',
+                        focusOutline: false,
                         onChanged: _onChanged,
                       ),
                     ),

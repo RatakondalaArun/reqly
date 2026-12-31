@@ -42,6 +42,7 @@ class RqKeyValueEditor extends StatefulWidget {
     this.isKnownVariable,
     this.allowSecret = false,
     this.readOnly = false,
+    this.fixedKeys = false,
   });
 
   final List<RqKvRow> rows;
@@ -56,6 +57,10 @@ class RqKeyValueEditor extends StatefulWidget {
   /// Shows a lock toggle that marks a row secret.
   final bool allowSecret;
   final bool readOnly;
+
+  /// Keys come from elsewhere (such as path variables in a URL): only values
+  /// are editable, and rows cannot be added, removed or turned off.
+  final bool fixedKeys;
 
   @override
   State<RqKeyValueEditor> createState() => _RqKeyValueEditorState();
@@ -84,7 +89,7 @@ class _RqKeyValueEditorState extends State<RqKeyValueEditor> {
   Widget build(BuildContext context) {
     final c = RqColors.of(context);
     final t = RqText.of(context);
-    final all = [...widget.rows, if (!widget.readOnly) RqKvRow(id: _draftId)];
+    final all = [...widget.rows, if (!widget.readOnly && !widget.fixedKeys) RqKvRow(id: _draftId)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,6 +114,7 @@ class _RqKeyValueEditorState extends State<RqKeyValueEditor> {
             isKnown: widget.isKnownVariable,
             allowSecret: widget.allowSecret,
             readOnly: widget.readOnly,
+            fixedKey: widget.fixedKeys,
             onChanged: (r) => _update(i, r),
             onRemove: () => _remove(i),
             divider: c.line,
@@ -128,6 +134,7 @@ class _KvRowView extends StatefulWidget {
     required this.isKnown,
     required this.allowSecret,
     required this.readOnly,
+    required this.fixedKey,
     required this.onChanged,
     required this.onRemove,
     required this.divider,
@@ -140,6 +147,7 @@ class _KvRowView extends StatefulWidget {
   final bool Function(String)? isKnown;
   final bool allowSecret;
   final bool readOnly;
+  final bool fixedKey;
   final ValueChanged<RqKvRow> onChanged;
   final VoidCallback onRemove;
   final Color divider;
@@ -184,7 +192,7 @@ class _KvRowViewState extends State<_KvRowView> {
           children: [
             SizedBox(
               width: 30,
-              child: widget.draft
+              child: widget.draft || widget.fixedKey
                   ? null
                   : Checkbox(
                       value: row.enabled,
@@ -201,7 +209,7 @@ class _KvRowViewState extends State<_KvRowView> {
                 hint: widget.draft ? 'Add ${widget.keyHint.toLowerCase()}' : widget.keyHint,
                 mono: true,
                 borderless: true,
-                readOnly: widget.readOnly,
+                readOnly: widget.readOnly || widget.fixedKey,
                 height: RqSize.control,
                 onChanged: (v) => widget.onChanged(row.copyWith(key: v)),
               ),
@@ -245,7 +253,7 @@ class _KvRowViewState extends State<_KvRowView> {
               ),
             SizedBox(
               width: 32,
-              child: widget.draft || widget.readOnly
+              child: widget.draft || widget.readOnly || widget.fixedKey
                   ? null
                   : RqIconButton(icon: Icons.close, tooltip: 'Remove row', size: 24, onPressed: widget.onRemove),
             ),
