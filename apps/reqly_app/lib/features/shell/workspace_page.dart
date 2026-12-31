@@ -396,10 +396,10 @@ class _StatusBar extends ConsumerWidget {
               child: Text('Proxy: $proxy', style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
-          const Spacer(),
-          // Hints give way first when the window is narrow or text is large.
-          Flexible(
-            flex: 1000,
+          const SizedBox(width: RqSpace.l),
+          // Hints sit at the right and give way first when the window is
+          // narrow or text is large.
+          Expanded(
             child: Text(
               keys('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save'),
               style: style,

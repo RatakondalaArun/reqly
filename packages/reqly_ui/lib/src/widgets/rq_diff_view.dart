@@ -56,7 +56,14 @@ class RqDiffView extends StatelessWidget {
                 child: Container(
                   color: c.raised,
                   alignment: Alignment.center,
-                  child: Text('⋯ ${r.foldCount} unchanged line${r.foldCount == 1 ? '' : 's'}', style: t.caption),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.unfold_more, size: 14, color: c.muted),
+                      const SizedBox(width: RqSpace.xs),
+                      Text('${r.foldCount} unchanged line${r.foldCount == 1 ? '' : 's'}', style: t.caption),
+                    ],
+                  ),
                 ),
               ),
             );

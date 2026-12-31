@@ -12,7 +12,7 @@ DEVICE ?= macos
 .DEFAULT_GOAL := help
 
 .PHONY: help get format format-check analyze test test-core test-ui test-app gen gen-watch \
-        check run gallery build clean integration perf bench dmg
+        check run gallery build clean integration perf bench dmg screenshots
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -20,7 +20,7 @@ help: ## List targets
 get: ## Resolve workspace dependencies
 	$(FLUTTER) pub get
 
-DART_SRC := packages $(APP)/lib $(APP)/test $(APP)/integration_test $(APP)/test_driver tool
+DART_SRC := packages $(APP)/lib $(APP)/test $(APP)/integration_test $(APP)/test_driver $(APP)/screenshots tool
 
 format: ## Format all Dart code
 	$(DART) format $(DART_SRC)
@@ -70,6 +70,9 @@ perf: ## Frame timings: 5,000-request tree and a 20 MB JSON body (profile mode)
 
 bench: build ## Startup time and idle memory of the release build (build/bench/startup.json)
 	$(DART) run tool/bench.dart
+
+screenshots: ## README screenshots in docs/screenshots (headless, seeded data)
+	cd $(APP) && $(FLUTTER) test screenshots
 
 VERSION := $(shell sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' $(APP)/pubspec.yaml)
 

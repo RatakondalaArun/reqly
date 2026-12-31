@@ -18,7 +18,15 @@ class RqText extends ThemeExtension<RqText> {
 
   factory RqText.from(RqColors c) {
     const sans = TextStyle(fontFamily: RqFonts.sans, package: RqFonts.package, height: 1.35, letterSpacing: 0);
-    const mono = TextStyle(fontFamily: RqFonts.mono, package: RqFonts.package, height: 1.45, letterSpacing: 0);
+    // Symbols JetBrains Mono lacks, such as ↵, come from the bundled Inter
+    // rather than whatever the OS has.
+    const mono = TextStyle(
+      fontFamily: RqFonts.mono,
+      package: RqFonts.package,
+      fontFamilyFallback: [RqFonts.sans],
+      height: 1.45,
+      letterSpacing: 0,
+    );
     return RqText(
       title: sans.copyWith(fontSize: 18, fontWeight: FontWeight.w600, color: c.text),
       body: sans.copyWith(fontSize: 13, fontWeight: FontWeight.w400, color: c.text),

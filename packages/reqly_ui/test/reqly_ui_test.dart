@@ -442,7 +442,7 @@ void main() {
     expect(find.text('−'), findsOneWidget);
     expect(find.text('+'), findsOneWidget);
     expect(find.text('"name": "Grace"'), findsOneWidget);
-    await tester.tap(find.text('⋯ 4 unchanged lines'));
+    await tester.tap(find.text('4 unchanged lines'));
     expect(expanded, 0);
   });
 

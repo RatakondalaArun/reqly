@@ -8,6 +8,8 @@ no telemetry: requests, history and settings live in a SQLite file on your compu
 The first feature is **Quick Request**: open the app, press ⌘N (Ctrl+N), paste a URL or a whole `curl` command,
 and send it. You can save it into a folder later.
 
+![Reqly: collections, a request and its JSON response](docs/screenshots/workspace-dark.png)
+
 ## What works today
 
 - Quick requests in tabs with GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS
@@ -41,6 +43,19 @@ and send it. You can save it into a folder later.
 - Export folders, projects and environments as Reqly or Postman files, with secret values left out unless you ask
 
 See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is checked.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Command palette](docs/screenshots/command-palette.png) | ![Environments with secret variables](docs/screenshots/environments.png) |
+| **Command palette** (⌘K): requests, folders and actions, or paste a cURL command. | **Environments**: secret values stay in the system keychain and are masked. |
+| ![Collection runner](docs/screenshots/runner.png) | ![Compare two responses](docs/screenshots/compare.png) |
+| **Runner**: a folder in order, several iterations, extracted variables passed along. | **Compare** two responses of the same request, line by line. |
+| ![Generate code](docs/screenshots/generate-code.png) | ![Light theme](docs/screenshots/workspace-light.png) |
+| **Generate code** for cURL, JavaScript, Python and Go; secrets read from the environment. | **Light theme**, or follow the system. |
+
+`make screenshots` renders these from the real app with example data; the API answers are made up.
 
 ## Keyboard
 
@@ -82,6 +97,7 @@ More targets:
 - `make perf` runs the frame-timing tests on 5,000 requests and a 20 MB body.
 - `make bench` measures start-up time and memory.
 - `make dmg` builds a macOS disk image.
+- `make screenshots` redraws the README screenshots.
 
 ## Install
 
@@ -101,6 +117,7 @@ AppImage and `.tar.gz`. CI builds and tests every push on macOS, Windows and Lin
 | `packaging/` | Disk image, Windows installer and Linux package scripts |
 | `.github/workflows/` | CI (`ci.yml`) and release installers (`release.yml`) |
 | `tool/` | `bench.dart`: start-up and memory benchmark |
+| `apps/reqly_app/screenshots/` | Renders `docs/screenshots/` |
 
 ## Security
 
