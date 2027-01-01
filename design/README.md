@@ -19,6 +19,7 @@ reference for markup, copy, colours and behaviour; open the canvas link to click
 | `SidebarSearch.dc.html` | Sidebar search: field, highlighted matches, count line, empty state, history |
 | `VariableEdit.dc.html` | Variable card: edit in its scope, secrets, add an undefined variable |
 | `Changelog.dc.html` | Settings › About, What's new with a version picker, update toast, status bar version |
+| `Splash.dc.html` | Launch screen: starting, loading, waiting for the keychain, could not start |
 
 ## Logo
 

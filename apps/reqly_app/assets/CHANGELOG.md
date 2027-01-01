@@ -9,6 +9,13 @@ date, then follow `docs/RELEASING.md`.
 
 ## [Unreleased]
 
+### Added
+
+- A launch screen while Reqly loads. A fast start looks as before; a slow one shows the logo, then what it is
+  waiting for. When the system keychain is slow to answer, **Start without secrets** skips the wait. If the
+  database cannot be opened, Reqly says so and what to try, instead of showing an empty window. On macOS the
+  window no longer flashes white before the first frame in dark mode.
+
 ### Fixed
 
 - Sending a request whose host is an undefined variable, such as `{{base}}/users`, showed a raw `FormatException`.

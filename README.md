@@ -45,6 +45,7 @@ and send it. You can save it into a folder later.
   the matches highlighted
 - Resize the sidebar by dragging its edge, or hide it (⌘B); put the response on the right or at the bottom (⇧⌘L).
   The layout is remembered
+- A launch screen while Reqly loads, with what it is waiting for when start-up is slow and what to do if it fails
 - The version in the status bar and Settings › About, with the changelog (`CHANGELOG.md`) in the app and a note
   once after an update
 - Import Postman collections (v2.0, v2.1) and environments, OpenAPI 3.0 / 3.1 (JSON or YAML) and Reqly files,

@@ -21,6 +21,7 @@ export 'src/widgets/rq_misc.dart';
 export 'src/widgets/rq_resizable_panel.dart';
 export 'src/widgets/rq_segmented.dart';
 export 'src/widgets/rq_shortcuts.dart';
+export 'src/widgets/rq_splash.dart';
 export 'src/widgets/rq_split_pane.dart';
 export 'src/widgets/rq_stat_bar.dart';
 export 'src/widgets/rq_switch.dart';

@@ -439,6 +439,50 @@ void main() {
     expect(find.text('Installed'), findsNothing);
   });
 
+  testWidgets('splash: empty at first, then logo and bar, status, actions; error instead of the bar', (tester) async {
+    await tester.pumpWidget(_app(const RqSplash(showLogo: false)));
+    expect(find.byType(RqLogo), findsNothing);
+    expect(find.bySemanticsLabel('Loading Reqly'), findsNothing);
+
+    var skipped = 0;
+    await tester.pumpWidget(
+      _app(
+        RqSplash(
+          status: 'Waiting for the system keychain…',
+          detail: 'Allow access.',
+          actions: [RqSplashAction('Start without secrets', () => skipped++)],
+        ),
+      ),
+    );
+    expect(find.byType(RqLogo), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading Reqly'), findsOneWidget);
+    expect(find.text('Waiting for the system keychain…'), findsOneWidget);
+    await tester.tap(find.text('Start without secrets'));
+    expect(skipped, 1);
+
+    await tester.pumpWidget(
+      _app(
+        const RqSplash(
+          error: RqSplashError(title: 'Could not start', message: 'Try again.', detail: 'SqliteException(5)'),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Loading Reqly'), findsNothing);
+    expect(find.text('Could not start'), findsOneWidget);
+    expect(find.text('SqliteException(5)'), findsOneWidget);
+  });
+
+  testWidgets('splash bar stands still when motion is reduced', (tester) async {
+    RqMotion.reduced = true;
+    addTearDown(() => RqMotion.reduced = false);
+    await tester.pumpWidget(_app(const RqSplash()));
+    expect(tester.hasRunningAnimations, isFalse);
+    RqMotion.reduced = false;
+    await tester.pumpWidget(_app(const RqSplash(key: ValueKey('moving'))));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('link button runs on tap and Enter', (tester) async {
     var n = 0;
     await tester.pumpWidget(_app(RqLinkButton(label: 'v1.0.0', tooltip: 'What is new', onPressed: () => n++)));

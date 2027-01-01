@@ -79,7 +79,10 @@ Tests in `test/` run the real executor against an in-process `HttpServer`, so th
 
 ```
 lib/
-  main.dart            opens the DB, loads theme, active project and environment, secrets, then tabs
+  main.dart            draws the launch screen at once (ReqlyBoot), then runs start-up behind it
+  boot.dart            startApp: opens the DB, loads theme, active project and environment, secrets, then tabs;
+                       ReqlyBoot: RqSplash while it runs (logo after 400 ms, status after 1.5 s, skip the
+                       keychain after 4 s), an error screen if it fails, then the app
   platform/            macOS title bar (window_manager): hidden native bar, full-screen inset; Open/Save dialogs
                        (file_selector) behind `FileAccess`; global shortcut (hotkey_manager) behind `HotkeyService`
   app.dart             MaterialApp.router; routes are screens (/, /environments, /settings, /runner); tabs are state;

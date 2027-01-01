@@ -221,6 +221,15 @@ after a warm-up); frames use the profile build.
 - [x] Fixed: an undefined `{{variable}}` in the host showed a raw `FormatException`. It now stops with
   **Undefined variable**, naming it, and a hint to add it (⌥↵); a host with spaces or braces gets a plain message;
   invalid-URL messages no longer quote the whole URL (core and widget tests)
+- [x] Launch screen (`RqSplash`, `lib/boot.dart`): background only on a fast start, logo and bar after 400 ms,
+  what it waits for after 1.5 s, **Start without secrets** after 4 s while the keychain is slow, an error screen
+  (Show database folder, Copy details, Quit) when start-up fails. macOS window background matches it before the
+  first frame; Windows and Linux already show the window on the first frame (`boot_test.dart`, ui tests; the
+  release build launched here)
+- [x] `make bench` on 2027-01-01, release build: exec to URL field 337 ms (empty) and 356 ms (5,000 requests)
+  with the launch screen, 327 and 336 ms without it; footprint 115 and 124 MB with it, 116 and 142 MB without
+- [ ] Not yet checked by hand: the slow-start stages, the keychain skip and the error screen in the running app
+  (widget tests only); the Windows and Linux builds
 
 ## Later phases
 
@@ -233,7 +242,7 @@ See `PLAN.md`. All seven phases are built.
 | `flutter analyze` (whole workspace) | No issues |
 | `make check` (format, analyze, all tests) | Passed |
 | `reqly_core` tests | 105 passed |
-| `reqly_ui` tests | 32 passed |
-| `reqly_app` tests | 115 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
+| `reqly_ui` tests | 34 passed |
+| `reqly_app` tests | 119 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
 | `integration_test/flows_test.dart` on macOS | 5 passed |
 | `make dmg` | `Reqly-0.1.0-macos.dmg`, 28 MB, universal, ad-hoc signed |
