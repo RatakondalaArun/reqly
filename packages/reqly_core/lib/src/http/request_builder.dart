@@ -76,12 +76,30 @@ class RequestBuilder {
     if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(base)) {
       base = 'http://$base';
     }
+    // A variable no scope defines is left as written. In the path or query it
+    // is sent that way, with a warning; in the host it cannot be sent at all.
+    final hostVars = _undefinedInAuthority(base);
+    if (hostVars.isNotEmpty) {
+      final names = hostVars.map((n) => '{{$n}}').toList();
+      final list = names.length == 1
+          ? names.single
+          : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+      throw RequestBuildException(
+        ExecutionError(
+          ExecutionErrorKind.undefinedVariable,
+          names.length == 1
+              ? 'The URL uses $list, which is not defined in the active environment or any other scope.'
+              : 'The URL uses $list, which are not defined in the active environment or any other scope.',
+        ),
+      );
+    }
+    // Messages name the host at most, never the whole URL: it can hold a token.
     final Uri baseUri;
     try {
       baseUri = Uri.parse(base);
     } on FormatException catch (e) {
       throw RequestBuildException(
-        ExecutionError(ExecutionErrorKind.invalidUrl, 'The URL "$base" is not valid.', detail: e.message),
+        ExecutionError(ExecutionErrorKind.invalidUrl, 'The URL is not valid.', detail: e.message),
       );
     }
     if (baseUri.scheme != 'http' && baseUri.scheme != 'https') {
@@ -93,7 +111,18 @@ class RequestBuilder {
       );
     }
     if (baseUri.host.isEmpty) {
-      throw RequestBuildException(ExecutionError(ExecutionErrorKind.invalidUrl, 'The URL "$base" has no host.'));
+      throw const RequestBuildException(ExecutionError(ExecutionErrorKind.invalidUrl, 'The URL has no host name.'));
+    }
+    // Uri.parse percent-encodes characters a host cannot have, and the socket
+    // then fails with an unreadable error. Non-ASCII (IDN) names are left to
+    // the resolver; spaces, braces and the like are never valid.
+    if (RegExp(r'[\s{}<>"\\^`|%]').hasMatch(_decodeHost(baseUri.host))) {
+      throw RequestBuildException(
+        ExecutionError(
+          ExecutionErrorKind.invalidUrl,
+          'The host name "${_decodeHost(baseUri.host)}" is not valid: host names cannot have spaces or characters such as { and %.',
+        ),
+      );
     }
 
     final queryParts = <String>[
@@ -204,6 +233,27 @@ class RequestBuilder {
 
   /// Encodes a path segment value: `/`, `?`, `#` and spaces are escaped;
   /// existing `%XX` escapes are kept.
+  /// Names of `{{variables}}` left in the user info, host or port of [url].
+  static List<String> _undefinedInAuthority(String url) {
+    final rest = url.substring(url.indexOf('://') + 3);
+    final end = rest.indexOf(RegExp('[/?#]'));
+    final authority = end < 0 ? rest : rest.substring(0, end);
+    final names = <String>[];
+    for (final m in RegExp(r'\{\{\s*([^{}]*?)\s*\}\}').allMatches(authority)) {
+      final name = m[1]!;
+      if (!names.contains(name)) names.add(name);
+    }
+    return names;
+  }
+
+  static String _decodeHost(String host) {
+    try {
+      return Uri.decodeComponent(host);
+    } on ArgumentError {
+      return host;
+    }
+  }
+
   static String _encodePathSegment(String s) {
     final buf = StringBuffer();
     var i = 0;

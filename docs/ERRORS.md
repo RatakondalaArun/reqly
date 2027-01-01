@@ -4,7 +4,8 @@ When a request fails, Reqly shows a title, one sentence about what happened, a h
 
 | Kind | Title | Message, for example | Hint |
 | --- | --- | --- | --- |
-| `invalidUrl` | Invalid URL | The request is not valid: … | URLs start with http:// or https://. Use {{variables}} for values from an environment. |
+| `invalidUrl` | Invalid URL | The URL has no host name. / The host name "api dev.com" is not valid: … | URLs start with http:// or https://. Use {{variables}} for values from an environment. |
+| `undefinedVariable` | Undefined variable | The URL uses {{host}}, which is not defined in the active environment or any other scope. | Put the caret in it in the URL and press ⌥↵ to add it, or pick an environment that defines it. |
 | `dnsFailure` | Host not found | Could not resolve host api.example.com. | Check the host name and your network connection. |
 | `connectionRefused` | Connection refused | Nothing is listening at localhost:8080. | Is the server running, and on this port? |
 | `connectionFailed` | Connection failed | Could not connect to api.example.com. | Check your network connection, VPN and firewall. |
@@ -20,6 +21,8 @@ When a request fails, Reqly shows a title, one sentence about what happened, a h
 ## Rules
 
 - Messages name the host and port, never the full URL: the URL can hold a password or a token in its query string.
+- A `{{variable}}` no scope defines is sent as written in the path, query, headers and body, with a warning. In the
+  host it stops the send with **Undefined variable**, naming it, before anything is sent.
 - When a request goes through a proxy, a failed connection is reported as the proxy's, and the message names the proxy.
 - A proxy that answers 407 after Reqly sent the credentials is reported as a proxy error, not as a response. Reqly does not retry: a wrong password fails at once and does not wait for the timeout.
 - Errors other than **Cancelled** go to history, so a failed request can be found and sent again.

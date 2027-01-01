@@ -134,6 +134,39 @@ void main() {
       }
     });
 
+    ExecutionError buildError(String url, [VariableScopeChain? c]) {
+      try {
+        const RequestBuilder().resolve(RequestSpec(url: url), c ?? VariableScopeChain.empty);
+      } on RequestBuildException catch (e) {
+        return e.error;
+      }
+      fail('$url was accepted');
+    }
+
+    test('an undefined variable in the host names it and is not sent', () {
+      final e = buildError('{{host}}/x?token=s3cret');
+      expect(e.kind, ExecutionErrorKind.undefinedVariable);
+      expect(e.title, 'Undefined variable');
+      expect(e.message, 'The URL uses {{host}}, which is not defined in the active environment or any other scope.');
+      expect(e.message, isNot(contains('s3cret')));
+      final two = buildError('https://{{sub}}.{{domain}}:{{sub}}/x');
+      expect(two.message, startsWith('The URL uses {{sub}} and {{domain}}, which are not defined'));
+      // A defined one resolves; one in the path is still only a warning.
+      final ok = const RequestBuilder().resolve(RequestSpec(url: '{{base}}/{{id}}'), chain);
+      expect(ok.uri.host, 'api.dev');
+      expect(ok.warnings.first, contains('{{id}}'));
+    });
+
+    test('a host with characters no host can have gets a plain message, without the URL', () {
+      final e = buildError('https://api dev.com/x?token=s3cret');
+      expect(e.kind, ExecutionErrorKind.invalidUrl);
+      expect(e.message, startsWith('The host name "api dev.com" is not valid'));
+      expect(e.message, isNot(contains('s3cret')));
+      // Non-ASCII names are left to the resolver.
+      expect(const RequestBuilder().resolve(RequestSpec(url: 'https://münchen.de'), chain).uri.host, isNotEmpty);
+      expect(buildError('http://').message, 'The URL has no host name.');
+    });
+
     test('form body encodes fields', () {
       final r = const RequestBuilder().resolve(
         RequestSpec(

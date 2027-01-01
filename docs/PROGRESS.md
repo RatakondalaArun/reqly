@@ -216,6 +216,12 @@ after a warm-up); frames use the profile build.
   section fails the release
 - [ ] Not yet checked by hand: Settings › About and the What's new dialog (widget tests only)
 
+## Unreleased
+
+- [x] Fixed: an undefined `{{variable}}` in the host showed a raw `FormatException`. It now stops with
+  **Undefined variable**, naming it, and a hint to add it (⌥↵); a host with spaces or braces gets a plain message;
+  invalid-URL messages no longer quote the whole URL (core and widget tests)
+
 ## Later phases
 
 See `PLAN.md`. All seven phases are built.
@@ -226,8 +232,8 @@ See `PLAN.md`. All seven phases are built.
 | --- | --- |
 | `flutter analyze` (whole workspace) | No issues |
 | `make check` (format, analyze, all tests) | Passed |
-| `reqly_core` tests | 102 passed |
+| `reqly_core` tests | 105 passed |
 | `reqly_ui` tests | 32 passed |
-| `reqly_app` tests | 114 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
+| `reqly_app` tests | 115 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
 | `integration_test/flows_test.dart` on macOS | 5 passed |
 | `make dmg` | `Reqly-0.1.0-macos.dmg`, 28 MB, universal, ad-hoc signed |

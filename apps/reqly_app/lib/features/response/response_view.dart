@@ -130,6 +130,9 @@ class _ErrorView extends StatelessWidget {
         'For a local server with a self-signed certificate, turn off TLS checks in the Settings tab.',
       ExecutionErrorKind.invalidUrl =>
         'URLs start with http:// or https://. Use {{variables}} for values from an environment.',
+      ExecutionErrorKind.undefinedVariable => keys(
+        'Put the caret in it in the URL and press ⌥↵ to add it, or pick an environment that defines it.',
+      ),
       _ => null,
     };
     return Center(

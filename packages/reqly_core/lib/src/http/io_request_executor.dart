@@ -404,7 +404,11 @@ class IoRequestExecutor implements RequestExecutor {
       );
     }
     if (e is ArgumentError || e is FormatException) {
-      return ExecutionError(ExecutionErrorKind.invalidUrl, 'The request is not valid: $e', detail: e.toString());
+      return ExecutionError(
+        ExecutionErrorKind.invalidUrl,
+        'The request could not be sent: the URL or a header value is not valid.',
+        detail: e.toString(),
+      );
     }
     return ExecutionError(ExecutionErrorKind.unknown, 'The request failed: $e', detail: e.toString());
   }

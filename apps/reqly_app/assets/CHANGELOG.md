@@ -9,6 +9,11 @@ date, then follow `docs/RELEASING.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Sending a request whose host is an undefined variable, such as `{{base}}/users`, showed a raw `FormatException`.
+  It now says which variable is not defined and how to add it. Error messages no longer include the whole URL.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

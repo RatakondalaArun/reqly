@@ -51,6 +51,16 @@ void main() {
       });
     });
 
+    test('a format error is a sentence, not the raw exception', () {
+      final e = IoRequestExecutor.mapError(
+        const FormatException('%7B%7Bbase%7D%7D is not a valid link-local address'),
+        uri,
+      );
+      expect(e.kind, ExecutionErrorKind.invalidUrl);
+      expect(e.message, 'The request could not be sent: the URL or a header value is not valid.');
+      expect(e.detail, contains('link-local'));
+    });
+
     test('through a proxy, a failed connection is the proxy\'s and names it', () {
       final e = IoRequestExecutor.mapError(
         const SocketException('Connection refused', osError: OSError('Connection refused', 61)),

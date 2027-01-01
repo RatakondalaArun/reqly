@@ -5,6 +5,9 @@ import 'response.dart';
 /// Why a request produced no response.
 enum ExecutionErrorKind {
   invalidUrl,
+
+  /// The host part of the URL uses a `{{variable}}` no scope defines.
+  undefinedVariable,
   dnsFailure,
   connectionRefused,
   connectionFailed,
@@ -36,6 +39,7 @@ class ExecutionError {
   /// A short title for the response panel.
   String get title => switch (kind) {
     ExecutionErrorKind.invalidUrl => 'Invalid URL',
+    ExecutionErrorKind.undefinedVariable => 'Undefined variable',
     ExecutionErrorKind.dnsFailure => 'Host not found',
     ExecutionErrorKind.connectionRefused => 'Connection refused',
     ExecutionErrorKind.connectionFailed => 'Connection failed',

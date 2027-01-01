@@ -6,6 +6,7 @@ import 'package:reqly_app/app.dart';
 import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/environment_repository.dart';
 import 'package:reqly_app/features/request/request_editor.dart';
+import 'package:reqly_app/features/shell/shortcut_map.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -142,5 +143,19 @@ void main() {
     expect(executor.sent, isEmpty, reason: 'Enter belongs to the card, not to the URL bar behind it');
     final vars = await db0(tester, () => c.read(environmentRepositoryProvider).variables(VarScope.environment, envId));
     expect(vars.firstWhere((v) => v.key == 'base_url').value, 'https://enter.dev');
+  });
+
+  testWidgets('sending with an undefined variable in the host says which one and how to add it', (tester) async {
+    final c = await pumpApp(tester);
+    final tab = c.read(activeTabProvider)!;
+    c.read(tabsProvider.notifier).updateSpec(tab.id, (s) => s.copyWith(url: '{{host}}/x?token=abc'));
+    await settle(tester);
+    await tester.runAsync(() => c.read(tabsProvider.notifier).send(tab.id));
+    await settle(tester);
+    expect(executor.sent, isEmpty);
+    expect(find.text('Undefined variable'), findsOneWidget);
+    expect(find.textContaining('uses {{host}}, which is not defined'), findsOneWidget);
+    expect(find.textContaining(keys('press ⌥↵ to add it')), findsOneWidget);
+    expect(find.textContaining('FormatException'), findsNothing);
   });
 }
