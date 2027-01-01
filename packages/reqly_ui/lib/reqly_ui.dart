@@ -17,6 +17,7 @@ export 'src/widgets/rq_key_value_editor.dart';
 export 'src/widgets/rq_logo.dart';
 export 'src/widgets/rq_menu.dart';
 export 'src/widgets/rq_misc.dart';
+export 'src/widgets/rq_resizable_panel.dart';
 export 'src/widgets/rq_segmented.dart';
 export 'src/widgets/rq_shortcuts.dart';
 export 'src/widgets/rq_split_pane.dart';

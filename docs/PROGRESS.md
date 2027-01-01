@@ -10,7 +10,11 @@ as noted.
 - [x] `reqly_core`: request, body, auth, settings, variable and response models with JSON round-trip
 - [x] Drift schema v1 (8 tables, 2 indexes, foreign keys on), schema test
 - [x] Riverpod providers, GoRouter (`/`, `/settings`)
-- [x] 3-panel layout: sidebar, request and response. Resizable split; stacks below 1,100 px.
+- [x] 3-panel layout: sidebar, request and response. Resizable split.
+- [x] Sidebar: drag its edge to resize (200 to 480 px, double-click resets), ⌘B or the title bar button hides
+  it, dragging it to the window edge hides it; names use the full row width and show in full on hover
+- [x] Response on the right or at the bottom (title bar toggle, ⇧⌘L, palette); stacks when the request area is
+  under 720 px. Sidebar width, visibility and response position are remembered (`window_layout`)
 - [x] Light / Dark / Auto theme selector (title bar, settings, palette), stored in `app_settings`
 - [x] macOS: app bar drawn in the window's title bar (`window_manager`, hidden title bar, traffic lights kept,
   drag and double-click to zoom on empty areas, no inset in full screen)
@@ -206,7 +210,7 @@ See `PLAN.md`. All seven phases are built.
 | `flutter analyze` (whole workspace) | No issues |
 | `make check` (format, analyze, all tests) | Passed |
 | `reqly_core` tests | 102 passed |
-| `reqly_ui` tests | 25 passed |
-| `reqly_app` tests | 94 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
+| `reqly_ui` tests | 28 passed |
+| `reqly_app` tests | 99 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
 | `integration_test/flows_test.dart` on macOS | 5 passed |
 | `make dmg` | `Reqly-0.1.0-macos.dmg`, 28 MB, universal, ad-hoc signed |

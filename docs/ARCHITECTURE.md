@@ -93,10 +93,11 @@ lib/
   data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
                        Environment (environments, variables of every scope, folder auth), Transfer (import a
                        Bundle in one transaction; build bundles for export)
-  state/               Riverpod providers (active project and environment, variable chain, tag filter); TabsController (tabs, edits, send,
+  state/               Riverpod providers (active project and environment, variable chain, tag filter,
+                       window layout in layout_controller.dart); TabsController (tabs, edits, send,
                        history; detach/reattach/sync when saved requests change outside their tab)
   features/
-    shell/             workspace page: title bar, shortcuts, sidebar, tab strip, split, status bar
+    shell/             workspace page: title bar, shortcuts, resizable sidebar, tab strip, split, status bar
     request/           URL bar (cURL paste, autocomplete, hover), tag row, params/headers/body/auth/vars/settings
                        editors, save dialog
     environments/      title bar switcher, Environments screen, keychain banner

@@ -38,6 +38,8 @@ and send it. You can save it into a folder later.
 - Settings: default timeout, redirects and TLS verification; a proxy (system or manual, with bypass list and a
   password kept in the keychain); an optional system-wide shortcut that brings Reqly forward with a new request
 - Keyboard shortcuts sheet (⌘/)
+- Resize the sidebar by dragging its edge, or hide it (⌘B); put the response on the right or at the bottom (⇧⌘L).
+  The layout is remembered
 - Import Postman collections (v2.0, v2.1) and environments, OpenAPI 3.0 / 3.1 (JSON or YAML) and Reqly files,
   with a compatibility report before anything is saved
 - Export folders, projects and environments as Reqly or Postman files, with secret values left out unless you ask
@@ -73,6 +75,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is checked.
 | ⌘/ / Ctrl+/ | Keyboard shortcuts |
 | ⇧⌘F / Ctrl+Shift+F | Add to or remove from favourites |
 | ⌥⌘C / Ctrl+Alt+C | Generate code |
+| ⌘B / Ctrl+B | Show or hide the sidebar |
+| ⇧⌘L / Ctrl+Shift+L | Response on the right or at the bottom |
 | Esc | Cancel a running request |
 
 ## Build

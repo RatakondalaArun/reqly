@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../data/settings/app_prefs.dart';
+import '../../state/layout_controller.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../chaining/extraction.dart';
@@ -77,6 +78,14 @@ class _ImportIntent extends Intent {
   const _ImportIntent();
 }
 
+class _SidebarIntent extends Intent {
+  const _SidebarIntent();
+}
+
+class _LayoutIntent extends Intent {
+  const _LayoutIntent();
+}
+
 class _RegionIntent extends Intent {
   const _RegionIntent(this.delta);
 
@@ -112,6 +121,8 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   both(LogicalKeyboardKey.slash, const _ShortcutsIntent());
   both(LogicalKeyboardKey.keyC, const _CodegenIntent(), alt: true);
   both(LogicalKeyboardKey.keyF, const _FavouriteIntent(), shift: true);
+  both(LogicalKeyboardKey.keyB, const _SidebarIntent());
+  both(LogicalKeyboardKey.keyL, const _LayoutIntent(), shift: true);
   both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
   both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
   map[const SingleActivator(LogicalKeyboardKey.tab, control: true)] = const _NextTabIntent(1);
@@ -121,6 +132,9 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   map[const SingleActivator(LogicalKeyboardKey.f6, shift: true)] = const _RegionIntent(-1);
   return map;
 }
+
+/// Narrowest request area that still shows request and response side by side.
+const double _minSideBySide = 720;
 
 /// The main window: title bar, sidebar, tabs, request and response.
 class WorkspacePage extends ConsumerWidget {
@@ -135,6 +149,7 @@ class WorkspacePage extends ConsumerWidget {
     final state = ref.watch(tabsProvider);
     final active = state.active;
     final tabs = ref.read(tabsProvider.notifier);
+    final response = ref.watch(windowLayoutProvider.select((l) => l.response));
 
     void newTab() {
       tabs.newTab();
@@ -161,6 +176,12 @@ class WorkspacePage extends ConsumerWidget {
           _ImportIntent: CallbackAction<_ImportIntent>(onInvoke: (_) => showImportDialog(context)),
           _ShortcutsIntent: CallbackAction<_ShortcutsIntent>(onInvoke: (_) => showShortcutSheet(context)),
           _RegionIntent: CallbackAction<_RegionIntent>(onInvoke: (i) => moveFocusRegion(i.delta)),
+          _SidebarIntent: CallbackAction<_SidebarIntent>(
+            onInvoke: (_) => ref.read(windowLayoutProvider.notifier).toggleSidebar(),
+          ),
+          _LayoutIntent: CallbackAction<_LayoutIntent>(
+            onInvoke: (_) => ref.read(windowLayoutProvider.notifier).toggleResponse(),
+          ),
           _CodegenIntent: CallbackAction<_CodegenIntent>(
             onInvoke: (_) => active == null ? null : showCodegenDialog(context, active.spec),
           ),
@@ -191,7 +212,7 @@ class WorkspacePage extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const FocusRegion(ShellRegion.sidebar, child: Sidebar()),
+                      const _SidebarSlot(),
                       Expanded(
                         child: Column(
                           children: [
@@ -220,7 +241,9 @@ class WorkspacePage extends ConsumerWidget {
                                   ? const SizedBox.shrink()
                                   : LayoutBuilder(
                                       builder: (context, box) {
-                                        final wide = box.maxWidth + RqSize.sidebar >= RqSize.stackBreakpoint;
+                                        // Side by side when chosen and both panes fit; stacked otherwise.
+                                        final wide =
+                                            response == ResponsePosition.right && box.maxWidth >= _minSideBySide;
                                         return RqSplitPane(
                                           key: ValueKey(wide),
                                           axis: wide ? Axis.horizontal : Axis.vertical,
@@ -254,6 +277,32 @@ class WorkspacePage extends ConsumerWidget {
   }
 }
 
+/// The sidebar at its stored width, with a draggable edge; nothing when hidden.
+class _SidebarSlot extends ConsumerWidget {
+  const _SidebarSlot();
+
+  /// The request area keeps at least this much when the sidebar grows.
+  static const _minMain = 560.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ref.watch(windowLayoutProvider);
+    if (layout.sidebarHidden) return const SizedBox.shrink();
+    final controller = ref.read(windowLayoutProvider.notifier);
+    final window = MediaQuery.sizeOf(context).width;
+    final max = (window - _minMain).clamp(WindowLayout.minSidebar, WindowLayout.maxSidebar);
+    return RqResizablePanel(
+      width: layout.sidebarWidth,
+      minWidth: WindowLayout.minSidebar,
+      maxWidth: max,
+      collapseBelow: WindowLayout.collapseBelow,
+      onResized: controller.setSidebarWidth,
+      onCollapse: () => controller.setSidebarHidden(true),
+      child: const FocusRegion(ShellRegion.sidebar, child: Sidebar()),
+    );
+  }
+}
+
 class _TitleBar extends ConsumerWidget {
   const _TitleBar();
 
@@ -261,11 +310,20 @@ class _TitleBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = RqText.of(context);
     final mode = ref.watch(themeModeProvider);
+    final layout = ref.watch(windowLayoutProvider);
     return AppTitleBar(
       children: [
         const RqLogo(size: 18),
         const SizedBox(width: RqSpace.s),
         Text('Reqly', style: t.bodyStrong),
+        const SizedBox(width: RqSpace.m),
+        RqIconButton(
+          icon: Icons.view_sidebar_outlined,
+          mirror: true,
+          selected: !layout.sidebarHidden,
+          tooltip: keys(layout.sidebarHidden ? 'Show sidebar (⌘B)' : 'Hide sidebar (⌘B)'),
+          onPressed: ref.read(windowLayoutProvider.notifier).toggleSidebar,
+        ),
         const SizedBox(width: RqSpace.xl),
         Expanded(
           child: Align(
@@ -278,6 +336,27 @@ class _TitleBar extends ConsumerWidget {
         const SizedBox(width: RqSpace.xl),
         const EnvironmentSwitcher(),
         const SizedBox(width: RqSpace.m),
+        RqSegmented<ResponsePosition>(
+          semanticLabel: 'Response position',
+          iconOnly: true,
+          segments: [
+            RqSegment(
+              ResponsePosition.right,
+              'Right',
+              icon: Icons.vertical_split_outlined,
+              tooltip: keys('Response on the right (⇧⌘L)'),
+            ),
+            RqSegment(
+              ResponsePosition.bottom,
+              'Bottom',
+              icon: Icons.horizontal_split_outlined,
+              tooltip: keys('Response at the bottom (⇧⌘L)'),
+            ),
+          ],
+          value: layout.response,
+          onChanged: ref.read(windowLayoutProvider.notifier).setResponse,
+        ),
+        const SizedBox(width: RqSpace.s),
         RqSegmented<ThemeMode>(
           semanticLabel: 'Theme',
           iconOnly: true,
@@ -401,7 +480,7 @@ class _StatusBar extends ConsumerWidget {
           // narrow or text is large.
           Expanded(
             child: Text(
-              keys('⌘N new  ·  ⌘K commands  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save'),
+              keys('⌘N new  ·  ⌘K commands  ·  ⌘B sidebar  ·  ⌘E environment  ·  ⌘↵ send  ·  ⌘S save'),
               style: style,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

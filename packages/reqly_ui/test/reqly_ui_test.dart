@@ -231,6 +231,74 @@ void main() {
     expect(find.text('c'), findsNothing);
   });
 
+  testWidgets('tree row label uses the whole row and shows a cut name on hover', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const SizedBox(
+          width: 300,
+          child: Column(
+            children: [
+              RqTreeRow(label: 'Current user', method: 'GET'),
+              RqTreeRow(label: 'Remove a member from a branch and revoke every invitation', method: 'DELETE'),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Before, a Spacer took half the free width and this name was cut.
+    Finder tip(String m) => find.byWidgetPredicate((w) => w is Tooltip && w.message == m);
+    expect(tip('Current user'), findsNothing);
+    expect(tip('Remove a member from a branch and revoke every invitation'), findsOneWidget);
+  });
+
+  testWidgets('resizable panel: drag, clamp, keys, reset and collapse', (tester) async {
+    double? resized;
+    var collapsed = false;
+    Widget panel() => _app(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          height: 400,
+          child: RqResizablePanel(
+            width: 256,
+            collapseBelow: 140,
+            onResized: (w) => resized = w,
+            onCollapse: () => collapsed = true,
+            child: const ColoredBox(color: Colors.grey),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(panel());
+    Finder box() => find.byType(RqResizablePanel);
+    Offset edge() => tester.getTopRight(box()) + const Offset(-2, 200);
+
+    await tester.dragFrom(edge(), const Offset(80, 0));
+    await tester.pump();
+    expect(resized, closeTo(336, 20));
+    expect(tester.getSize(box()).width, resized);
+
+    await tester.dragFrom(edge(), const Offset(1000, 0));
+    await tester.pump();
+    expect(resized, 480, reason: 'clamped to maxWidth');
+
+    Focus.of(tester.element(find.descendant(of: box(), matching: find.byType(MouseRegion)).first)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(resized, 464);
+
+    await tester.tapAt(edge());
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(edge());
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(resized, 256, reason: 'double-click resets');
+
+    await tester.dragFrom(edge(), const Offset(-200, 0));
+    await tester.pump(const Duration(milliseconds: 400)); // double-tap timer
+    expect(collapsed, isTrue);
+  });
+
   testWidgets('menu runs the chosen item after closing', (tester) async {
     var picked = '';
     await tester.pumpWidget(

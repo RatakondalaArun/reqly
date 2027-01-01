@@ -23,6 +23,8 @@ List<RqShortcutGroup> shortcutGroups() => [
     RqShortcut('Keyboard shortcuts', keys('⌘/')),
     RqShortcut('Switch environment', keys('⌘E')),
     RqShortcut('Manage environments', keys('⇧⌘E')),
+    RqShortcut('Show or hide the sidebar', keys('⌘B')),
+    RqShortcut('Response on the right or at the bottom', keys('⇧⌘L')),
     const RqShortcut('Next / previous area of the window', 'F6 / Shift+F6'),
   ]),
   RqShortcutGroup('Request', [

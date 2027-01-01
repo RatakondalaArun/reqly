@@ -137,9 +137,14 @@ class RqIconButton extends StatefulWidget {
     this.size = RqSize.controlCompact,
     this.selected = false,
     this.color,
+    this.mirror = false,
   });
 
   final IconData icon;
+
+  /// Flips the icon left to right, such as a right sidebar icon used for a
+  /// left sidebar.
+  final bool mirror;
   final String tooltip;
   final VoidCallback? onPressed;
   final double size;
@@ -185,7 +190,10 @@ class _RqIconButtonState extends State<RqIconButton> {
                       : (_hover && enabled ? c.text.withValues(alpha: 0.06) : Colors.transparent),
                   borderRadius: RqRadius.mAll,
                 ),
-                child: Icon(widget.icon, size: 16, color: enabled ? fg : c.faint),
+                child: Transform.flip(
+                  flipX: widget.mirror,
+                  child: Icon(widget.icon, size: 16, color: enabled ? fg : c.faint),
+                ),
               ),
             ),
           ),

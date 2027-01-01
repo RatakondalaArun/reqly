@@ -8,6 +8,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/environment_repository.dart';
 import '../../data/repositories/repositories.dart';
+import '../../state/layout_controller.dart';
 import '../../state/providers.dart';
 import '../../state/tabs_controller.dart';
 import '../codegen/codegen_dialog.dart';
@@ -203,6 +204,26 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) async {
       icon: Icons.brightness_auto_outlined,
       section: 'Appearance',
       onSelect: () => theme.set(ThemeMode.system),
+    ),
+    RqPaletteItem(
+      id: 'layout-sidebar',
+      label: ref.read(windowLayoutProvider).sidebarHidden ? 'Show sidebar' : 'Hide sidebar',
+      icon: Icons.view_sidebar_outlined,
+      section: 'Appearance',
+      keywords: 'layout collapse panel',
+      shortcut: keys('⌘B'),
+      onSelect: () => ref.read(windowLayoutProvider.notifier).toggleSidebar(),
+    ),
+    RqPaletteItem(
+      id: 'layout-response',
+      label: ref.read(windowLayoutProvider).response == ResponsePosition.right
+          ? 'Layout: response at the bottom'
+          : 'Layout: response on the right',
+      icon: Icons.vertical_split_outlined,
+      section: 'Appearance',
+      keywords: 'layout split pane stacked side by side',
+      shortcut: keys('⇧⌘L'),
+      onSelect: () => ref.read(windowLayoutProvider.notifier).toggleResponse(),
     ),
     for (final e in ref.read(environmentsProvider).value ?? const <EnvironmentSummary>[])
       if (e.environment.id != ref.read(activeEnvironmentProvider)?.environment.id)

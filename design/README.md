@@ -15,6 +15,7 @@ reference for markup, copy, colours and behaviour; open the canvas link to click
 | `Environments.dc.html` | Environments, secret variables, precedence |
 | `History.dc.html` | History with method and status filters |
 | `UiKit.dc.html` | `reqly_ui` tokens and components |
+| `Layout.dc.html` | Resizable, hideable sidebar; response on the right or at the bottom |
 
 ## Logo
 
@@ -64,4 +65,5 @@ boolean and null `#D8B4FE` / `#7E22CE`.
 - Space: 2, 4, 6, 8, 12, 16, 20, 28.
 - Radius: 4, 6, 8, 12.
 - Control height: 28 (compact), 32 (default), 38 (URL bar).
-- Sidebar 256 px. Request and response side by side; stacked under 1,100 px window width.
+- Sidebar 256 px by default, resizable from 200 to 480 px, and hideable (⌘B). Response on the right or at the
+  bottom, chosen in the title bar (⇧⌘L); stacked when the request area is under 720 px. See `Layout.dc.html`.

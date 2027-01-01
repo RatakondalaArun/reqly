@@ -244,14 +244,19 @@ class _RqTreeRowState extends State<RqTreeRow> {
                         ),
                       )
                     else ...[
-                      Flexible(
-                        child: ExcludeSemantics(
-                          child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
+                      // The label takes all the room the tags leave; only a
+                      // name longer than that is cut, and shows in full on hover.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: ExcludeSemantics(child: _TreeLabel(widget.label, style: labelStyle)),
+                            ),
+                            for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
+                            if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
+                          ],
                         ),
                       ),
-                      for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
-                      if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
-                      const Spacer(),
                       if (widget.starred && !(widget.trailing != null && (_hover || widget.selected)))
                         Padding(
                           padding: const EdgeInsets.only(right: RqSpace.xs),
@@ -266,6 +271,39 @@ class _RqTreeRowState extends State<RqTreeRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One line, cut with an ellipsis; a tooltip with the whole text only when it
+/// is cut.
+class _TreeLabel extends StatelessWidget {
+  const _TreeLabel(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: box.maxWidth);
+        final cut = painter.didExceedMaxLines;
+        painter.dispose();
+        if (!cut) return label;
+        return Tooltip(
+          message: text,
+          waitDuration: const Duration(milliseconds: 500),
+          excludeFromSemantics: true,
+          child: label,
+        );
+      },
     );
   }
 }

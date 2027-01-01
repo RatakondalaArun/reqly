@@ -11,7 +11,7 @@ import '../import_export/import_dialog.dart';
 import '../response/response_view.dart';
 import 'collections_view.dart';
 
-/// Left panel: saved requests or history.
+/// Left panel: saved requests or history. Its width comes from the parent.
 class Sidebar extends ConsumerWidget {
   const Sidebar({super.key});
 
@@ -20,7 +20,6 @@ class Sidebar extends ConsumerWidget {
     final c = RqColors.of(context);
     final view = ref.watch(sidebarViewProvider);
     return Container(
-      width: RqSize.sidebar,
       decoration: BoxDecoration(
         color: c.bg,
         border: Border(right: BorderSide(color: c.line)),
