@@ -37,6 +37,13 @@ jobs:
           channel: stable
           cache: true
 
+      # Even `flutter test` builds native assets: nativeapi's cnativeapi hook
+      # compiles C against GTK 3, X11 and Xi.
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev libx11-dev libxi-dev
+
       - run: flutter pub get
       - run: make check FLUTTER=flutter DART=dart
 
@@ -72,7 +79,7 @@ jobs:
         if: matrix.os == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev \
+          sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev libx11-dev libxi-dev \
             libsecret-1-dev libkeybinder-3.0-dev xvfb
 
       - run: flutter pub get

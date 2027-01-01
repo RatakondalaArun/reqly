@@ -102,8 +102,9 @@ cd apps/reqly_app && ../../.fvm/flutter_sdk/bin/flutter run -d macos   # or wind
 Or use the Makefile: `make get`, `make run` (`DEVICE=windows|linux`), `make check` (format, analyze, all tests),
 `make build`, `make gallery`. Run `make` to list every target.
 
-On Linux, install the build dependencies first:
-`sudo apt-get install ninja-build clang cmake pkg-config libgtk-3-dev libsecret-1-dev libkeybinder-3.0-dev`.
+On Linux, install the build dependencies first, even to run the tests (a dependency compiles C against GTK):
+`sudo apt-get install ninja-build clang cmake pkg-config libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev
+libkeybinder-3.0-dev`.
 
 More targets:
 
