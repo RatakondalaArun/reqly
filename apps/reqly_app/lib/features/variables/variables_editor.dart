@@ -5,6 +5,7 @@ import 'package:reqly_ui/reqly_ui.dart';
 
 import '../../state/providers.dart';
 import '../workspace/prompt.dart';
+import 'variable_actions.dart';
 
 List<RqKvRow> variableRows(List<Variable> vars) => [
   for (final v in vars)
@@ -67,29 +68,64 @@ String scopeLabel(VariableScope s) => switch (s.kind) {
   ScopeKind.global => 'Global',
 };
 
-/// The hover card for [name] with [chain] plus request [local] variables.
-Widget variableCard(String name, VariableScopeChain chain, [List<Variable> local = const []]) {
+/// The card for `{{name}}` in [tabId]'s request: [chain] plus the request's
+/// own variables. A defined value can be changed where it is stored; an
+/// undefined name can be added to a scope. Dynamic names (`$uuid`) are
+/// read-only.
+Widget variableCard(
+  WidgetRef ref,
+  String name,
+  VariableScopeChain chain,
+  RqVariableCardContext card, {
+  required String tabId,
+  List<Variable> local = const [],
+}) {
   if (name.startsWith(r'$')) {
     final known = VariableScopeChain.dynamicNames.contains(name);
     return RqVariableCard(
       name: name,
       winner: known ? const RqVariableCardRow('dynamic', 'A new value on every send') : null,
+      onClose: card.close,
     );
   }
   final full = VariableScopeChain([VariableScope.fromVariables(ScopeKind.local, local), ...chain.scopes]);
   final hits = full.explain(name);
   if (hits.isEmpty) {
+    if (full.isUnavailableSecret(name)) {
+      return RqVariableCard(
+        name: name,
+        note: 'A secret whose value could not be read from the keychain. Unlock the keychain, then try again.',
+        onClose: card.close,
+      );
+    }
+    final targets = VariableActions.targets(ref, tabId);
     return RqVariableCard(
+      key: ValueKey('add:$name'),
       name: name,
-      note: full.isUnavailableSecret(name) ? 'A secret whose value could not be read from the keychain.' : null,
+      addTargets: [for (final t in targets) t.label],
+      onAdd: (i, value) => VariableActions.add(ref, tabId: tabId, target: targets[i], name: name, value: value),
+      onClose: card.close,
+      autofocus: card.focus,
     );
   }
+  final winner = hits.first;
   RqVariableCardRow row(VariableEntry e) => RqVariableCardRow(scopeLabel(e.scope), e.shown);
+  final label = scopeLabel(winner.scope);
   return RqVariableCard(
+    key: ValueKey('edit:$name:${winner.scope.kind}:${winner.scope.id}'),
     name: name,
-    winner: row(hits.first),
+    winner: row(winner),
     overrides: [for (final e in hits.skip(1)) row(e)],
-    note: hits.first.secret ? 'Secret: only the last 4 characters are shown.' : null,
+    secret: winner.secret,
+    note: winner.secret
+        ? 'Kept in the system keychain; the value is never shown.'
+        : (winner.scope.kind == ScopeKind.local
+              ? 'Changes this request only.'
+              : 'Changes $label for every request that uses it.'),
+    onSave: (value) =>
+        VariableActions.setValue(ref, tabId: tabId, scope: winner.scope, name: name, value: value, scopeLabel: label),
+    onClose: card.close,
+    autofocus: card.focus,
   );
 }
 

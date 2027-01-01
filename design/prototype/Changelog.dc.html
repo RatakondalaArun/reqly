@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly — version and changelog</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #3550D8;outline-offset:1px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="position: relative; width: 1040px; height: 760px; display: flex; flex-direction: column; background: #F3F4F6; color: #14171B; font-family: Inter, system-ui, sans-serif; font-size: 13px; overflow: hidden">
+
+  <!-- Settings › About -->
+  <div style="flex: 1; min-height: 0; display: flex">
+    <nav aria-label="Settings sections" style="width: 200px; padding: 16px 8px; box-sizing: border-box; border-right: 1px solid #E3E6EA; display: flex; flex-direction: column; gap: 2px; color: #59616C">
+      <span style="padding: 6px 10px">Requests</span>
+      <span style="padding: 6px 10px">Proxy</span>
+      <span style="padding: 6px 10px">Shortcuts</span>
+      <span style="padding: 6px 10px; border-radius: 6px; background: rgba(53,80,216,.10); color: #14171B; font-weight: 500">About</span>
+    </nav>
+    <main style="flex: 1; min-width: 0; padding: 24px 32px; box-sizing: border-box; background: #FFFFFF; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <span style="width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg,#5A73F5,#2A3CB4); color: #FFFFFF; font-weight: 700; font-size: 26px; display: grid; place-items: center">R</span>
+        <div>
+          <div style="font-size: 18px; font-weight: 600">Reqly</div>
+          <div class="mono" style="margin-top: 2px; color: #59616C; font-size: 12px">Version 0.2.0 (build 2) · macOS arm64</div>
+        </div>
+        <button onClick="{{copy}}" style="margin-left: auto; height: 28px; padding: 0 12px; border: 1px solid #E3E6EA; border-radius: 6px; background: #FFFFFF">{{copyLabel}}</button>
+      </div>
+      <p style="margin: 14px 0 0; color: #59616C; max-width: 560px">Local-first REST client. No account, no cloud, no telemetry. Updates are not checked online: new versions come from the releases page.</p>
+
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 24px">
+        <span style="font-size: 11px; font-weight: 600; color: #59616C; letter-spacing: .04em">WHAT’S NEW</span>
+        <div role="radiogroup" aria-label="Release" style="margin-left: auto; display: flex; gap: 4px">
+          <sc-for list="{{versions}}" as="v" hint-placeholder-count="2">
+            <button role="radio" aria-checked="{{v.on}}" onClick="{{v.pick}}" style="{{v.style}}">{{v.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="margin-top: 10px; border: 1px solid #E3E6EA; border-radius: 8px; padding: 16px 20px">
+        <div style="display: flex; align-items: baseline; gap: 10px">
+          <span style="font-size: 16px; font-weight: 600">{{title}}</span>
+          <span class="mono" style="font-size: 12px; color: #68707A">{{date}}</span>
+          <sc-if value="{{isCurrent}}" hint-placeholder-val="{{ true }}">
+            <span style="font-size: 11px; padding: 1px 8px; border-radius: 10px; background: rgba(21,128,61,.10); color: #15803D; font-weight: 600">Installed</span>
+          </sc-if>
+        </div>
+        <sc-for list="{{sections}}" as="s" hint-placeholder-count="2">
+          <div style="margin-top: 12px">
+            <div style="font-size: 12px; font-weight: 600; color: {{s.color}}">{{s.name}}</div>
+            <ul style="margin: 4px 0 0; padding-left: 18px; line-height: 1.6">
+              <sc-for list="{{s.items}}" as="i" hint-placeholder-count="3">
+                <li>{{i}}</li>
+              </sc-for>
+            </ul>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin-top: 10px; font-size: 12px; color: #68707A">The same list is <span class="mono">CHANGELOG.md</span> in the repository, bundled with the app.</div>
+    </main>
+  </div>
+
+  <!-- Toast after an update, once -->
+  <sc-if value="{{toast}}" hint-placeholder-val="{{ true }}">
+    <div role="status" style="position: absolute; right: 16px; bottom: 40px; width: 320px; padding: 12px 14px; box-sizing: border-box; border-radius: 8px; background: #14171B; color: #FFFFFF; box-shadow: 0 8px 24px rgba(0,0,0,.2); display: flex; gap: 10px; align-items: flex-start">
+      <div style="flex: 1">
+        <div style="font-weight: 600">Updated to Reqly 0.2.0</div>
+        <div style="margin-top: 2px; font-size: 12px; color: #C9CED6">Sidebar search, inline variable editing and a movable response pane.</div>
+        <button onClick="{{dismiss}}" style="margin-top: 8px; padding: 0; border: 0; background: transparent; color: #8EA6FF; font-weight: 600; font-size: 12px">See what’s new</button>
+      </div>
+      <button aria-label="Dismiss" onClick="{{dismiss}}" style="width: 22px; height: 22px; border: 0; background: transparent; color: #9AA2AD; padding: 0">✕</button>
+    </div>
+  </sc-if>
+
+  <!-- Status bar -->
+  <footer style="height: 24px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid #E3E6EA; background: #F3F4F6; color: #68707A; font-size: 11px">
+    <span style="display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #15803D"></span>Local · no account</span>
+    <span>2 tabs</span>
+    <span style="margin-left: auto">⌘N new  ·  ⌘K commands  ·  ⌘↵ send</span>
+    <button title="What’s new in this version" style="border: 0; background: transparent; padding: 0 4px; color: #59616C; font-size: 11px" class="mono">v0.2.0</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":760}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { v: '0.2.0', toast: true, copied: false };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const releases = {
+      '0.2.0': { date: '2027-01-01', sections: [
+        ['Added', '#15803D', ['Search in the sidebar: names, methods and URLs, with matches highlighted (⌘F)', 'Edit a variable where it is used: point at {{name}} to change its value or add it to a scope', 'Resize the sidebar, or hide it with ⌘B', 'Response on the right or at the bottom (⇧⌘L)', 'Version and changelog in Settings › About']],
+        ['Fixed', '#B45309', ['Request names in the sidebar were cut off at half the row width']]
+      ] },
+      '0.1.0': { date: '2026-12-31', sections: [
+        ['Added', '#15803D', ['Quick Request, cURL paste, tabs and history', 'Projects, folders, favourites, tags and the command palette', 'Environments with secrets in the system keychain', 'Postman, OpenAPI and Reqly import and export', 'Runner, code generation and response compare']]
+      ] }
+    };
+    const r = releases[s.v];
+    return {
+      versions: Object.keys(releases).map((k) => ({
+        label: k, on: k === s.v, pick: () => this.setState({ v: k }),
+        style: 'height: 24px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-family: JetBrains Mono, monospace; border: 1px solid ' +
+          (k === s.v ? '#3550D8; background: rgba(53,80,216,.10); color: #3550D8' : '#E3E6EA; background: #FFFFFF; color: #59616C')
+      })),
+      title: s.v, date: r.date, isCurrent: s.v === '0.2.0',
+      sections: r.sections.map(([name, color, items]) => ({ name, color, items })),
+      toast: s.toast,
+      dismiss: () => this.setState({ toast: false }),
+      copyLabel: s.copied ? 'Copied' : 'Copy version',
+      copy: () => this.setState({ copied: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -17,6 +17,9 @@ and send it. You can save it into a folder later.
 - Basic, Bearer and API key auth, set on folders and inherited by their requests
 - Environments per project with a title bar switcher, globals, folder and request variables, `{{` autocomplete
   and hover values
+- Edit a variable where it is used: point at a `{{name}}` in the URL, params, headers, body or auth, or put the
+  caret in it and press ⌥↵ (Alt+Enter), to change its value in the scope it comes from, or add an undefined one
+  to the environment, folder, globals or request. Secret values are never shown
 - Secret variables kept in the system keychain, masked on screen
 - Per-request timeout, redirect and TLS settings
 - Paste a `curl` command into the URL bar to fill every field (Undo and Save in the toast)
@@ -38,8 +41,12 @@ and send it. You can save it into a folder later.
 - Settings: default timeout, redirects and TLS verification; a proxy (system or manual, with bypass list and a
   password kept in the keychain); an optional system-wide shortcut that brings Reqly forward with a new request
 - Keyboard shortcuts sheet (⌘/)
+- Search the sidebar (⌘F): requests by name, method, URL or folder, and history by URL, method or status, with
+  the matches highlighted
 - Resize the sidebar by dragging its edge, or hide it (⌘B); put the response on the right or at the bottom (⇧⌘L).
   The layout is remembered
+- The version in the status bar and Settings › About, with the changelog (`CHANGELOG.md`) in the app and a note
+  once after an update
 - Import Postman collections (v2.0, v2.1) and environments, OpenAPI 3.0 / 3.1 (JSON or YAML) and Reqly files,
   with a compatibility report before anything is saved
 - Export folders, projects and environments as Reqly or Postman files, with secret values left out unless you ask
@@ -75,6 +82,8 @@ See [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is checked.
 | ⌘/ / Ctrl+/ | Keyboard shortcuts |
 | ⇧⌘F / Ctrl+Shift+F | Add to or remove from favourites |
 | ⌥⌘C / Ctrl+Alt+C | Generate code |
+| ⌘F / Ctrl+F | Search the sidebar |
+| ⌥↵ / Alt+Enter | Edit the variable under the caret |
 | ⌘B / Ctrl+B | Show or hide the sidebar |
 | ⇧⌘L / Ctrl+Shift+L | Response on the right or at the bottom |
 | Esc | Cancel a running request |

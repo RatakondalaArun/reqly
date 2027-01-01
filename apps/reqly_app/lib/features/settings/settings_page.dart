@@ -12,6 +12,7 @@ import '../../state/providers.dart';
 import '../shell/app_title_bar.dart';
 import '../shell/shortcut_map.dart';
 import '../workspace/prompt.dart';
+import 'about.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -296,6 +297,10 @@ class SettingsPage extends ConsumerWidget {
                               'Everything stays on this computer. Reqly has no account and sends no telemetry.',
                               const SizedBox(),
                             ),
+                            const SizedBox(height: RqSpace.xxl),
+                            const RqSectionLabel('About'),
+                            const SizedBox(height: RqSpace.m),
+                            const AboutSection(),
                           ],
                         ),
                       ),

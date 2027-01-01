@@ -33,9 +33,18 @@ class RqTreeRow extends StatefulWidget {
     this.focused = false,
     this.semanticLabel,
     this.starred = false,
+    this.highlight = const [],
+    this.detail,
   });
 
   final String label;
+
+  /// Search words to mark in [label] and [detail], case ignored.
+  final List<String> highlight;
+
+  /// Faint monospace text after the label, such as the URL that matched a
+  /// search.
+  final String? detail;
   final int depth;
 
   /// Shows a small star after the label (favourites).
@@ -250,8 +259,22 @@ class _RqTreeRowState extends State<RqTreeRow> {
                         child: Row(
                           children: [
                             Flexible(
-                              child: ExcludeSemantics(child: _TreeLabel(widget.label, style: labelStyle)),
+                              child: ExcludeSemantics(
+                                child: _TreeLabel(widget.label, style: labelStyle, highlight: widget.highlight),
+                              ),
                             ),
+                            if (widget.detail != null) ...[
+                              const SizedBox(width: RqSpace.s),
+                              Expanded(
+                                child: ExcludeSemantics(
+                                  child: RqHighlightText(
+                                    widget.detail!,
+                                    words: widget.highlight,
+                                    style: t.codeSmall.copyWith(fontSize: 11, color: c.faint),
+                                  ),
+                                ),
+                              ),
+                            ],
                             for (final tag in shownTags) ...[const SizedBox(width: RqSpace.xs), RqTagChip(tag)],
                             if (extra > 0) ...[const SizedBox(width: RqSpace.xs), RqTagChip('+$extra', neutral: true)],
                           ],
@@ -278,14 +301,15 @@ class _RqTreeRowState extends State<RqTreeRow> {
 /// One line, cut with an ellipsis; a tooltip with the whole text only when it
 /// is cut.
 class _TreeLabel extends StatelessWidget {
-  const _TreeLabel(this.text, {required this.style});
+  const _TreeLabel(this.text, {required this.style, this.highlight = const []});
 
   final String text;
   final TextStyle style;
+  final List<String> highlight;
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final label = RqHighlightText(text, words: highlight, style: style);
     return LayoutBuilder(
       builder: (context, box) {
         final painter = TextPainter(
@@ -304,6 +328,61 @@ class _TreeLabel extends StatelessWidget {
           child: label,
         );
       },
+    );
+  }
+}
+
+/// One line of text with every occurrence of [words] marked (case ignored),
+/// for search results. Cut with an ellipsis.
+class RqHighlightText extends StatelessWidget {
+  const RqHighlightText(this.text, {super.key, required this.style, this.words = const []});
+
+  final String text;
+  final TextStyle style;
+  final List<String> words;
+
+  /// `[start, end)` ranges of [words] in [text], merged and in order.
+  static List<(int, int)> ranges(String text, List<String> words) {
+    final lower = text.toLowerCase();
+    final found = <(int, int)>[];
+    for (final w in words) {
+      final q = w.toLowerCase();
+      if (q.isEmpty) continue;
+      for (var i = lower.indexOf(q); i >= 0; i = lower.indexOf(q, i + q.length)) {
+        found.add((i, i + q.length));
+      }
+    }
+    found.sort((a, b) => a.$1.compareTo(b.$1));
+    final merged = <(int, int)>[];
+    for (final r in found) {
+      if (merged.isNotEmpty && r.$1 <= merged.last.$2) {
+        final last = merged.removeLast();
+        merged.add((last.$1, r.$2 > last.$2 ? r.$2 : last.$2));
+      } else {
+        merged.add(r);
+      }
+    }
+    return merged;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hits = words.isEmpty ? const <(int, int)>[] : ranges(text, words);
+    if (hits.isEmpty) return Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final c = RqColors.of(context);
+    final hit = style.copyWith(color: c.text, fontWeight: FontWeight.w600, backgroundColor: c.accentSoft);
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final (start, end) in hits) {
+      if (start > at) spans.add(TextSpan(text: text.substring(at, start)));
+      spans.add(TextSpan(text: text.substring(start, end), style: hit));
+      at = end;
+    }
+    if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

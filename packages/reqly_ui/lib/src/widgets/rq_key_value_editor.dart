@@ -334,15 +334,23 @@ class _KvRowViewState extends State<_KvRowView> {
 }
 
 extension on _KvRowViewState {
+  /// `{{` autocomplete when [RqKeyValueEditor.variableOptions] is set, and
+  /// the variable card from the nearest [RqVariableCards]. Neither for a
+  /// hidden secret.
   Widget _withOptions(Widget field) {
+    if (widget.row.secret && !_reveal) return field;
     final options = widget.variableOptions;
-    if (options == null || (widget.row.secret && !_reveal)) return field;
-    return RqVariableAutocomplete(
+    return RqVariableHover(
       controller: _value,
-      focusNode: _valueFocus,
-      options: options,
-      onInserted: (v) => widget.onChanged(widget.row.copyWith(value: v)),
-      child: field,
+      child: options == null
+          ? field
+          : RqVariableAutocomplete(
+              controller: _value,
+              focusNode: _valueFocus,
+              options: options,
+              onInserted: (v) => widget.onChanged(widget.row.copyWith(value: v)),
+              child: field,
+            ),
     );
   }
 }

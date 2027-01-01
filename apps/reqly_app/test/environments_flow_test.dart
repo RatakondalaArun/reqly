@@ -9,6 +9,7 @@ import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/environment_repository.dart';
 import 'package:reqly_app/data/repositories/repositories.dart';
 import 'package:reqly_app/data/secrets/secret_store.dart';
+import 'package:reqly_app/features/request/request_editor.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -165,7 +166,7 @@ void main() {
     final url = find.bySemanticsLabel('Request URL');
     await tester.tap(url);
     await settle(tester);
-    final field = find.descendant(of: find.byType(RqVariableHover), matching: find.byType(TextField));
+    final field = find.byWidgetPredicate((w) => w is TextField && w.focusNode == urlFocusNode);
     await tester.enterText(field, '{{to');
     await settle(tester);
     expect(find.text('token'), findsOneWidget);

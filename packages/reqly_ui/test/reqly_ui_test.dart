@@ -299,6 +299,157 @@ void main() {
     expect(collapsed, isTrue);
   });
 
+  testWidgets('variable card saves a new value, never shows a secret, and adds to a scope', (tester) async {
+    final saved = <String>[];
+    await tester.pumpWidget(
+      _app(
+        RqVariableCard(
+          name: 'base_url',
+          winner: const RqVariableCardRow('Staging', 'https://staging.dev'),
+          onSave: (v) async {
+            saved.add(v);
+            return 'Saved to Staging.';
+          },
+        ),
+      ),
+    );
+    final field = find.bySemanticsLabel('Value of base_url');
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'https://staging.dev');
+    await tester.enterText(find.byType(TextField), 'https://prod.dev');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(saved, ['https://prod.dev']);
+    expect(find.text('Saved to Staging.'), findsOneWidget);
+    expect(field, findsOneWidget);
+
+    await tester.pumpWidget(
+      _app(
+        RqVariableCard(
+          name: 'token',
+          secret: true,
+          winner: const RqVariableCardRow('Staging', '•••• 9f2c'),
+          onSave: (v) async {
+            saved.add(v);
+            return 'Saved to Staging.';
+          },
+        ),
+      ),
+    );
+    final secretField = tester.widget<TextField>(find.byType(TextField));
+    expect(secretField.controller!.text, isEmpty, reason: 'a secret value never goes in the field');
+    expect(secretField.obscureText, isTrue);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(saved.length, 1, reason: 'an empty secret is not saved');
+
+    (String, int)? added;
+    await tester.pumpWidget(
+      _app(
+        RqVariableCard(
+          name: 'tenant_id',
+          addTargets: const ['Staging', 'Global', 'This request'],
+          onAdd: (i, v) async {
+            added = (v, i);
+            return 'Added.';
+          },
+        ),
+      ),
+    );
+    expect(find.text('Not defined in any scope. Add it:'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 't_42');
+    await tester.tap(find.text('Global'));
+    await tester.pump();
+    await tester.tap(find.text('Add'));
+    await tester.pump();
+    expect(added, ('t_42', 1));
+  });
+
+  testWidgets('variable hover: Alt+Enter in a reference opens the card, Esc closes it', (tester) async {
+    final controller = RqVariableController(text: '{{host}}/users');
+    final focus = FocusNode();
+    addTearDown(() {
+      controller.dispose();
+      focus.dispose();
+    });
+    await tester.pumpWidget(
+      _app(
+        RqVariableCards(
+          describe: (name, card) => RqVariableCard(
+            name: name,
+            winner: const RqVariableCardRow('Global', 'api.dev'),
+            onSave: (_) async => 'ok',
+            onClose: card.close,
+            autofocus: card.focus,
+          ),
+          child: RqVariableHover(
+            controller: controller,
+            child: RqTextField(controller: controller, focusNode: focus),
+          ),
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await tester.pump();
+    controller.selection = const TextSelection.collapsed(offset: 3);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('HOST · GLOBAL'), findsOneWidget);
+    expect(focus.hasFocus, isFalse, reason: 'the card field has focus');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('HOST · GLOBAL'), findsNothing);
+    expect(focus.hasFocus, isTrue, reason: 'focus goes back to the field');
+  });
+
+  testWidgets('changelog view opens on the installed version and switches', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const SingleChildScrollView(
+          child: RqChangelogView(
+            installed: '1.0.0',
+            releases: [
+              RqChangelogRelease(
+                '1.1.0',
+                sections: [
+                  RqChangelogSection('Added', ['Search']),
+                ],
+              ),
+              RqChangelogRelease(
+                '1.0.0',
+                date: '2027-01-01',
+                sections: [
+                  RqChangelogSection('Fixed', ['Cut-off names in `the tree`']),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Installed'), findsOneWidget);
+    expect(find.text('2027-01-01'), findsOneWidget);
+    expect(find.textContaining('Cut-off names'), findsOneWidget);
+    await tester.tap(find.text('1.1.0'));
+    await tester.pump();
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('Installed'), findsNothing);
+  });
+
+  testWidgets('link button runs on tap and Enter', (tester) async {
+    var n = 0;
+    await tester.pumpWidget(_app(RqLinkButton(label: 'v1.0.0', tooltip: 'What is new', onPressed: () => n++)));
+    await tester.tap(find.text('v1.0.0'));
+    expect(n, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(n, 2);
+  });
+
   testWidgets('menu runs the chosen item after closing', (tester) async {
     var picked = '';
     await tester.pumpWidget(

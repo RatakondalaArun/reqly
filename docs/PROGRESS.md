@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-31. A box is ticked only when the feature works in the app and has a test, or was checked by hand
+Updated 2027-01-01. A box is ticked only when the feature works in the app and has a test, or was checked by hand
 as noted.
 
 ## Phase 1: Foundation
@@ -199,6 +199,23 @@ after a warm-up); frames use the profile build.
   ring on palette rows
 - [ ] Tree scrolling with the semantics tree on misses the frame budget, as in the table above
 
+## 0.2.0
+
+- [x] Sidebar search (⌘F, palette): requests by name, method, URL and folder name, history by URL, method and
+  status; matches highlighted, folders with a match opened, a count line, Esc clears, Down moves into the results
+  (`sidebar_search_test.dart`, checked in the running app)
+- [x] Edit a variable where it is used: a card on hover or ⌥↵ in the URL, params, headers, raw body and auth
+  fields. Saves to the scope the value comes from (environment, folder, global or request); an undefined name can
+  be added to any of them. Secrets start empty and masked and are saved to the keychain; Enter in the card saves
+  and does not send (`variable_edit_test.dart`; opening with ⌥↵ checked in the running app)
+- [x] `CHANGELOG.md` (Keep a Changelog) with a copy bundled in the app (`make changelog`); tests check the copy,
+  that `lib/app_version.dart` matches pubspec and that the version has a section
+- [x] Version in the status bar (opens What's new) and Settings › About (version, build, platform, Copy version,
+  changelog with a version picker); a one-time toast after an update (`last_seen_version`); palette item
+- [x] Release notes come from the version's CHANGELOG section (`tool/changelog_notes.sh`); a tag without a
+  section fails the release
+- [ ] Not yet checked by hand: Settings › About and the What's new dialog (widget tests only)
+
 ## Later phases
 
 See `PLAN.md`. All seven phases are built.
@@ -210,7 +227,7 @@ See `PLAN.md`. All seven phases are built.
 | `flutter analyze` (whole workspace) | No issues |
 | `make check` (format, analyze, all tests) | Passed |
 | `reqly_core` tests | 102 passed |
-| `reqly_ui` tests | 28 passed |
-| `reqly_app` tests | 99 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
+| `reqly_ui` tests | 32 passed |
+| `reqly_app` tests | 114 passed (unit, Drift, migrations, secrets, import/export, runner against a local server, widget flows, accessibility guidelines, memory caps) |
 | `integration_test/flows_test.dart` on macOS | 5 passed |
 | `make dmg` | `Reqly-0.1.0-macos.dmg`, 28 MB, universal, ad-hoc signed |

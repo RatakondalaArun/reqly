@@ -129,20 +129,23 @@ class _AuthFieldState extends State<_AuthField> {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 420,
-    child: RqTextField(
-      controller: _c,
-      mono: true,
-      obscure: _hidden,
-      hint: widget.hint,
-      onChanged: widget.onChanged,
-      suffix: widget.secret
-          ? RqIconButton(
-              icon: _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-              tooltip: _hidden ? 'Show' : 'Hide',
-              size: 26,
-              onPressed: () => setState(() => _hidden = !_hidden),
-            )
-          : null,
-    ),
+    // The variable card, unless the value is hidden.
+    child: RqVariableHover(controller: _c, enabled: !_hidden, child: _field()),
+  );
+
+  Widget _field() => RqTextField(
+    controller: _c,
+    mono: true,
+    obscure: _hidden,
+    hint: widget.hint,
+    onChanged: widget.onChanged,
+    suffix: widget.secret
+        ? RqIconButton(
+            icon: _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            tooltip: _hidden ? 'Show' : 'Hide',
+            size: 26,
+            onPressed: () => setState(() => _hidden = !_hidden),
+          )
+        : null,
   );
 }

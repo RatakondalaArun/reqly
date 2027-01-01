@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_app/app.dart';
+import 'package:reqly_app/features/request/request_editor.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -60,7 +61,7 @@ void main() {
     final url = find.bySemanticsLabel('Request URL');
     expect(url, findsOneWidget);
     // A single-line field drops newlines, so the app re-reads the clipboard.
-    await tester.enterText(find.byType(TextField).first, _curl.replaceAll('\n', ''));
+    await tester.enterText(_urlField(), _curl.replaceAll('\n', ''));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -82,18 +83,21 @@ void main() {
 
   testWidgets('path variables in the URL get an editable table', (tester) async {
     final c = await pumpApp(tester);
-    await tester.enterText(find.byType(TextField).first, 'https://api.acme.dev/users/:id/posts/{postId}');
+    await tester.enterText(_urlField(), 'https://api.acme.dev/users/:id/posts/{postId}');
     await tester.pump();
     expect(find.text('PATH VARIABLES'), findsOneWidget);
     expect(c.read(activeTabProvider)!.spec.pathParams.map((p) => p.key), ['id', 'postId']);
 
     // Fields in order: URL, query draft key and value, then id key and value.
-    await tester.enterText(find.byType(TextField).at(4), '42');
+    await tester.enterText(
+      find.descendant(of: find.byType(RequestEditor), matching: find.byType(TextField)).at(4),
+      '42',
+    );
     await tester.pump();
     expect(c.read(activeTabProvider)!.spec.pathParams.first.value, '42');
 
     // Editing the URL keeps the value of a variable that stays.
-    await tester.enterText(find.byType(TextField).first, 'https://api.acme.dev/users/:id');
+    await tester.enterText(_urlField(), 'https://api.acme.dev/users/:id');
     await tester.pump();
     final rows = c.read(activeTabProvider)!.spec.pathParams;
     expect(rows.map((p) => '${p.key}=${p.value}'), ['id=42']);
@@ -142,3 +146,6 @@ void main() {
     expect(stored, 'light');
   });
 }
+
+/// The URL bar's field.
+Finder _urlField() => find.byWidgetPredicate((w) => w is TextField && w.focusNode == urlFocusNode);

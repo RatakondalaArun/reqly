@@ -11,7 +11,14 @@ enum ScopeKind { local, environment, collection, global }
 /// One scope's enabled values.
 @immutable
 class VariableScope {
-  const VariableScope(this.kind, this.values, {this.label, this.secretNames = const {}, this.unavailable = const {}});
+  const VariableScope(
+    this.kind,
+    this.values, {
+    this.label,
+    this.id,
+    this.secretNames = const {},
+    this.unavailable = const {},
+  });
 
   /// Builds a scope from [variables], skipping disabled ones and blank keys.
   /// [secretValues] supplies values for secret variables by variable id.
@@ -19,6 +26,7 @@ class VariableScope {
     ScopeKind kind,
     Iterable<Variable> variables, {
     String? label,
+    String? id,
     Map<String, String> secretValues = const {},
   }) {
     final values = <String, String>{};
@@ -36,7 +44,7 @@ class VariableScope {
       values[key] = value;
       if (v.secret) secrets.add(key);
     }
-    return VariableScope(kind, values, label: label, secretNames: secrets, unavailable: unavailable);
+    return VariableScope(kind, values, label: label, id: id, secretNames: secrets, unavailable: unavailable);
   }
 
   final ScopeKind kind;
@@ -44,6 +52,10 @@ class VariableScope {
 
   /// For display: the environment or collection name.
   final String? label;
+
+  /// Where the values are stored, such as the environment or folder id, so an
+  /// editor can write a change back. Null when the scope is not stored.
+  final String? id;
 
   /// Names whose values are secret: mask them in the UI.
   final Set<String> secretNames;

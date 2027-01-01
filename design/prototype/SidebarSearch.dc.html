@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reqly — sidebar search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid #3550D8;outline-offset:1px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.q::placeholder{color:#68707A}
+mark{background:rgba(53,80,216,.16);color:#14171B;border-radius:2px;font-weight:600}
+</style>
+</helmet>
+<div style="width: 360px; height: 900px; display: flex; flex-direction: column; background: #F3F4F6; color: #14171B; font-family: Inter, system-ui, sans-serif; font-size: 13px; border-right: 1px solid #E3E6EA; box-sizing: border-box; overflow: hidden">
+  <div style="padding: 8px 8px 6px">
+    <div role="radiogroup" aria-label="Sidebar view" style="display: flex; height: 28px; padding: 2px; box-sizing: border-box; border: 1px solid #E3E6EA; border-radius: 6px; background: #F6F7F9">
+      <button role="radio" aria-checked="{{isCollections}}" onClick="{{showCollections}}" style="{{collectionsTab}}">Collections</button>
+      <button role="radio" aria-checked="{{isHistory}}" onClick="{{showHistory}}" style="{{historyTab}}">History</button>
+    </div>
+  </div>
+
+  <!-- Search field: one for both views -->
+  <div style="padding: 0 8px 6px">
+    <label style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 8px; border: 1px solid {{fieldBorder}}; border-radius: 6px; background: #FFFFFF">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#68707A" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input class="q" id="sidebar-search" aria-label="{{placeholder}}" placeholder="{{placeholder}}" value="{{query}}" onInput="{{onInput}}" onKeyDown="{{onFieldKey}}" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 12.5px">
+      <sc-if value="{{hasQuery}}" hint-placeholder-val="{{ false }}">
+        <button aria-label="Clear search" onClick="{{clear}}" style="width: 20px; height: 20px; border: 0; border-radius: 4px; background: #E3E6EA; display: grid; place-items: center; padding: 0">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#59616C" stroke-width="3" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </sc-if>
+      <sc-if value="{{noQuery}}" hint-placeholder-val="{{ true }}">
+        <span class="mono" style="font-size: 10.5px; color: #68707A; padding: 1px 5px; border: 1px solid #E3E6EA; border-radius: 4px">⌘F</span>
+      </sc-if>
+    </label>
+    <sc-if value="{{hasQuery}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; justify-content: space-between; padding: 6px 4px 0; font-size: 11.5px; color: #59616C">
+        <span>{{summary}}</span>
+        <span>↓ to results · Esc clears</span>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- Collections -->
+  <sc-if value="{{isCollections}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; align-items: center; gap: 6px; padding: 2px 12px 6px">
+      <span style="width: 18px; height: 18px; border-radius: 4px; background: #15803D; color: #FFFFFF; font-size: 10px; font-weight: 700; display: grid; place-items: center">B</span>
+      <span style="font-weight: 600">Bridge</span>
+    </div>
+    <div style="flex: 1; min-height: 0; overflow: hidden auto">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="14">
+        <div style="{{r.style}}">
+          <sc-if value="{{r.folder}}" hint-placeholder-val="{{ false }}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#68707A" stroke-width="2" aria-hidden="true" style="flex-shrink: 0"><path d="m6 9 6 6 6-6"></path></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#59616C" stroke-width="1.8" aria-hidden="true" style="flex-shrink: 0"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+          </sc-if>
+          <sc-if value="{{r.request}}" hint-placeholder-val="{{ true }}">
+            <span class="mono" style="width: 40px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: {{r.color}}">{{r.method}}</span>
+          </sc-if>
+          <span style="flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #59616C">{{r.pre}}<mark>{{r.hit}}</mark>{{r.post}}</span>
+          <sc-if value="{{r.hasDetail}}" hint-placeholder-val="{{ false }}">
+            <span class="mono" style="flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: #68707A">{{r.dpre}}<mark>{{r.dhit}}</mark>{{r.dpost}}</span>
+          </sc-if>
+        </div>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 48px 24px; text-align: center">
+          <div style="font-weight: 600">No request matches “{{query}}”</div>
+          <div style="margin-top: 6px; color: #59616C; font-size: 12px">Names, methods and URLs are searched, in every folder of this project.</div>
+          <button onClick="{{clear}}" style="margin-top: 14px; height: 28px; padding: 0 12px; border: 1px solid #E3E6EA; border-radius: 6px; background: #FFFFFF">Clear search</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- History -->
+  <sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; min-height: 0; overflow: hidden auto">
+      <div style="padding: 8px 16px 4px; font-size: 11px; font-weight: 600; color: #59616C; letter-spacing: .04em">TODAY</div>
+      <sc-for list="{{history}}" as="h" hint-placeholder-count="6">
+        <div style="margin: 0 8px; padding: 5px 8px; border-radius: 6px">
+          <div style="display: flex; align-items: center">
+            <span class="mono" style="width: 40px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: {{h.color}}">{{h.method}}</span>
+            <span class="mono" style="flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; color: #59616C">{{h.pre}}<mark>{{h.hit}}</mark>{{h.post}}</span>
+          </div>
+          <div class="mono" style="display: flex; gap: 8px; padding-left: 40px; margin-top: 2px; font-size: 11px; color: #68707A">
+            <span style="color: {{h.statusColor}}">{{h.status}}</span><span>{{h.time}}</span><span style="margin-left: auto">{{h.at}}</span>
+          </div>
+        </div>
+      </sc-for>
+      <sc-if value="{{historyEmpty}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 48px 24px; text-align: center">
+          <div style="font-weight: 600">Nothing in history matches “{{query}}”</div>
+          <div style="margin-top: 6px; color: #59616C; font-size: 12px">URLs, methods and status codes are searched.</div>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <div style="padding: 6px 12px; border-top: 1px solid #E3E6EA; display: flex; align-items: center; gap: 8px; color: #59616C; font-size: 12.5px">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+    Import
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"query":{"editor":"text","default":"branch"},"$preview":{"width":360,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { q: null, view: 'collections' };
+  }
+
+  renderVals() {
+    const q = (this.state.q ?? this.props.query ?? 'branch');
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const colors = { GET: '#15803D', POST: '#B45309', PATCH: '#7E22CE', DEL: '#B91C1C' };
+    const tree = [
+      ['Bridge School API', [
+        ['ops', [['GET', 'Liveness probe', '/health'], ['GET', 'Readiness probe', '/ready'], ['GET', 'This API description as OpenAPI JSON', '/openapi.json']]],
+        ['identity', [['GET', 'Public IdP configuration', '/idp'], ['GET', 'Current user', '/me'], ['GET', 'Tenants the user belongs to', '/me/tenants']]],
+        ['tenancy', [['GET', 'School branding', '/school/branding'], ['GET', 'List branches', '/branches'], ['POST', 'Create a branch', '/branches'], ['GET', 'Get a branch', '/branches/{id}'], ['PATCH', 'Update a branch', '/branches/{id}'], ['POST', 'Archive a branch', '/branches/{id}/archive'], ['GET', 'List members', '/branches/{id}/members'], ['DEL', 'Remove a member', '/members/{id}'], ['POST', 'Suspend a member', '/members/{id}/suspend']]]
+      ]]
+    ];
+    const split = (text) => {
+      const lower = text.toLowerCase();
+      for (const w of words) {
+        const i = lower.indexOf(w);
+        if (i >= 0) return { pre: text.slice(0, i), hit: text.slice(i, i + w.length), post: text.slice(i + w.length), ok: true };
+      }
+      return { pre: text, hit: '', post: '', ok: false };
+    };
+    const matches = (m, name, url, folder) => words.every((w) =>
+      name.toLowerCase().includes(w) || url.toLowerCase().includes(w) || m.toLowerCase() === w || folder.toLowerCase().includes(w));
+    const rows = [];
+    let count = 0;
+    const folders = new Set();
+    const rowStyle = (depth, method) => 'height: 28px; margin: 0 8px; padding: 0 6px 0 ' + (8 + depth * 14 + (method ? 18 : 0)) +
+      'px; display: flex; align-items: center; gap: 6px; border-radius: 6px; font-size: 12.5px';
+    const [root, subs] = tree[0];
+    const subRows = [];
+    for (const [fname, reqs] of subs) {
+      const hits = reqs.filter(([m, n, u]) => !words.length || matches(m, n, u, fname));
+      if (!hits.length) continue;
+      const fs = words.length ? split(fname) : { pre: fname, hit: '', post: '' };
+      subRows.push({ folder: true, request: false, style: rowStyle(1), ...fs, hasDetail: false });
+      for (const [m, n, u] of hits) {
+        count++; folders.add(fname);
+        const ns = words.length ? split(n) : { pre: n, hit: '', post: '', ok: true };
+        const showUrl = words.length > 0 && !ns.ok && split(u).ok;
+        const us = split(u);
+        subRows.push({ folder: false, request: true, method: m, color: colors[m], style: rowStyle(2, m), pre: ns.pre, hit: ns.hit, post: ns.post,
+          hasDetail: showUrl, dpre: us.pre, dhit: us.hit, dpost: us.post });
+      }
+    }
+    if (subRows.length) rows.push({ folder: true, request: false, style: rowStyle(0), pre: root, hit: '', post: '', hasDetail: false }, ...subRows);
+
+    const historyAll = [
+      ['GET', 'api.bridge.school/v1/branches?page=2', '200', '84 ms', '12:01'],
+      ['POST', 'api.bridge.school/v1/branches', '201', '142 ms', '11:58'],
+      ['GET', 'api.bridge.school/v1/me', '401', '37 ms', '11:40'],
+      ['PATCH', 'api.bridge.school/v1/branches/br_18', '200', '96 ms', '11:32'],
+      ['GET', 'api.bridge.school/health', '200', '12 ms', '10:05']
+    ];
+    const history = historyAll
+      .filter(([m, u, s]) => words.every((w) => u.toLowerCase().includes(w) || m.toLowerCase() === w || s.startsWith(w)))
+      .map(([m, u, s, t, at]) => ({ method: m, color: colors[m], ...split(u), status: s, time: t, at,
+        statusColor: s.startsWith('2') ? '#15803D' : '#B45309' }));
+
+    const coll = this.state.view === 'collections';
+    const tab = (on) => 'flex: 1; border: 0; border-radius: 4px; font-size: 12px; ' +
+      (on ? 'background: #FFFFFF; box-shadow: 0 0 0 1px #E3E6EA; font-weight: 500' : 'background: transparent; color: #59616C');
+    const has = words.length > 0;
+    return {
+      query: q, hasQuery: has, noQuery: !has,
+      placeholder: coll ? 'Search requests' : 'Search history',
+      fieldBorder: has ? '#3550D8' : '#E3E6EA',
+      summary: coll
+        ? (count + ' request' + (count === 1 ? '' : 's') + ' in ' + folders.size + ' folder' + (folders.size === 1 ? '' : 's'))
+        : (history.length + ' in history'),
+      rows, empty: has && rows.length === 0,
+      history, historyEmpty: has && history.length === 0,
+      isCollections: coll, isHistory: !coll,
+      collectionsTab: tab(coll), historyTab: tab(!coll),
+      showCollections: () => this.setState({ view: 'collections' }),
+      showHistory: () => this.setState({ view: 'history' }),
+      onInput: (e) => this.setState({ q: e.target.value }),
+      onFieldKey: (e) => { if (e.key === 'Escape') this.setState({ q: '' }); },
+      clear: () => this.setState({ q: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -45,6 +45,8 @@ Makefile.
 - App tests use `test/helpers.dart`: `memoryDb()`, `FakeExecutor`, `testContainer`, `db0` for database calls
   inside widget tests, and `settle` instead of `pumpAndSettle`.
 - Update `docs/PROGRESS.md`, `README.md` and `docs/ARCHITECTURE.md` when a feature changes. Only claim what works.
+- Add a line under Unreleased in `CHANGELOG.md` for every change a user would notice, then `make changelog`
+  (the app bundles a copy; a test checks they match). The version lives in pubspec and `lib/app_version.dart`.
 
 ## Security rules
 

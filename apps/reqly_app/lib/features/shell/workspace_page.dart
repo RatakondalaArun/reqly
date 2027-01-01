@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reqly_ui/reqly_ui.dart';
 
+import '../../app_version.dart';
 import '../../data/settings/app_prefs.dart';
 import '../../state/layout_controller.dart';
 import '../../state/providers.dart';
@@ -16,7 +17,9 @@ import '../palette/palette.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../response/response_view.dart';
+import '../settings/about.dart';
 import '../sidebar/sidebar.dart';
+import '../sidebar/sidebar_search.dart';
 import '../workspace/workspace_actions.dart';
 import 'app_title_bar.dart';
 import 'focus_regions.dart';
@@ -82,6 +85,10 @@ class _SidebarIntent extends Intent {
   const _SidebarIntent();
 }
 
+class _SearchSidebarIntent extends Intent {
+  const _SearchSidebarIntent();
+}
+
 class _LayoutIntent extends Intent {
   const _LayoutIntent();
 }
@@ -122,6 +129,7 @@ Map<ShortcutActivator, Intent> _shortcuts() {
   both(LogicalKeyboardKey.keyC, const _CodegenIntent(), alt: true);
   both(LogicalKeyboardKey.keyF, const _FavouriteIntent(), shift: true);
   both(LogicalKeyboardKey.keyB, const _SidebarIntent());
+  both(LogicalKeyboardKey.keyF, const _SearchSidebarIntent());
   both(LogicalKeyboardKey.keyL, const _LayoutIntent(), shift: true);
   both(LogicalKeyboardKey.bracketRight, const _NextTabIntent(1), shift: true);
   both(LogicalKeyboardKey.bracketLeft, const _NextTabIntent(-1), shift: true);
@@ -143,6 +151,9 @@ class WorkspacePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = RqColors.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) UpdateNote.check(context, ref);
+    });
     ref.listen(extractionEventProvider, (_, e) {
       if (e != null) showExtractionToast(context, ref, e.outcome);
     });
@@ -179,6 +190,7 @@ class WorkspacePage extends ConsumerWidget {
           _SidebarIntent: CallbackAction<_SidebarIntent>(
             onInvoke: (_) => ref.read(windowLayoutProvider.notifier).toggleSidebar(),
           ),
+          _SearchSidebarIntent: CallbackAction<_SearchSidebarIntent>(onInvoke: (_) => focusSidebarSearch(ref)),
           _LayoutIntent: CallbackAction<_LayoutIntent>(
             onInvoke: (_) => ref.read(windowLayoutProvider.notifier).toggleResponse(),
           ),
@@ -486,6 +498,13 @@ class _StatusBar extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
             ),
+          ),
+          const SizedBox(width: RqSpace.m),
+          RqLinkButton(
+            label: 'v$appVersion',
+            tooltip: "What's new in this version",
+            style: t.codeSmall.copyWith(fontSize: 11, color: c.muted),
+            onPressed: () => showWhatsNew(context),
           ),
         ],
       ),

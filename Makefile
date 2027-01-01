@@ -11,7 +11,7 @@ DEVICE ?= macos
 
 .DEFAULT_GOAL := help
 
-.PHONY: help get format format-check analyze test test-core test-ui test-app gen gen-watch \
+.PHONY: help get format format-check analyze test test-core test-ui test-app gen gen-watch changelog \
         check run gallery build clean integration perf bench dmg screenshots
 
 help: ## List targets
@@ -44,6 +44,9 @@ test: test-core test-ui test-app ## Run every test suite
 
 gen: ## Regenerate Drift code after schema changes
 	cd $(APP) && $(DART) run build_runner build
+
+changelog: ## Copy CHANGELOG.md into the app's assets (a test checks they match)
+	cp CHANGELOG.md $(APP)/assets/CHANGELOG.md
 
 gen-watch: ## Regenerate Drift code on change
 	cd $(APP) && $(DART) run build_runner watch

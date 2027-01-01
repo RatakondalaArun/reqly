@@ -202,3 +202,58 @@ class _RqIconButtonState extends State<RqIconButton> {
     );
   }
 }
+
+/// Small text that acts as a button, such as the version in the status bar.
+/// Underlined on hover; draws a focus ring.
+class RqLinkButton extends StatefulWidget {
+  const RqLinkButton({super.key, required this.label, required this.onPressed, this.tooltip, this.style});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  final TextStyle? style;
+
+  @override
+  State<RqLinkButton> createState() => _RqLinkButtonState();
+}
+
+class _RqLinkButtonState extends State<RqLinkButton> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RqColors.of(context);
+    final base = widget.style ?? RqText.of(context).caption.copyWith(color: c.accent);
+    final button = Semantics(
+      button: true,
+      label: widget.tooltip == null ? widget.label : '${widget.label}, ${widget.tooltip}',
+      child: FocusableActionDetector(
+        enabled: widget.onPressed != null,
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: RqFocusRing(
+            focused: _focus,
+            radius: RqRadius.sAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: RqSpace.xs, vertical: 1),
+              child: ExcludeSemantics(
+                child: Text(
+                  widget.label,
+                  style: base.copyWith(decoration: _hover ? TextDecoration.underline : TextDecoration.none),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return widget.tooltip == null
+        ? button
+        : Tooltip(message: widget.tooltip, excludeFromSemantics: true, child: button);
+  }
+}

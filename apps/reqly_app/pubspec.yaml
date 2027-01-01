@@ -1,6 +1,6 @@
 name: reqly_app
 description: Reqly, a local-first REST API client.
-version: 0.1.0+1
+version: 0.2.0+2
 publish_to: none
 resolution: workspace
 
@@ -38,3 +38,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # A copy of the repository's CHANGELOG.md (`make changelog`); a test checks they match.
+    - assets/CHANGELOG.md

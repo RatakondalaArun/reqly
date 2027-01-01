@@ -18,8 +18,10 @@ import '../import_export/import_dialog.dart';
 import '../request/request_actions.dart';
 import '../request/request_editor.dart';
 import '../runner/runner_page.dart';
+import '../settings/about.dart';
 import '../shell/shortcut_map.dart';
 import '../sidebar/project_switcher.dart';
+import '../sidebar/sidebar_search.dart';
 import '../workspace/workspace_actions.dart';
 
 /// Opens the command palette: global search over favourites, requests and
@@ -213,6 +215,23 @@ Future<void> openPalette(BuildContext context, WidgetRef ref) async {
       keywords: 'layout collapse panel',
       shortcut: keys('⌘B'),
       onSelect: () => ref.read(windowLayoutProvider.notifier).toggleSidebar(),
+    ),
+    RqPaletteItem(
+      id: 'whats-new',
+      label: "What's new in Reqly",
+      icon: Icons.new_releases_outlined,
+      section: 'Appearance',
+      keywords: 'changelog version release notes about update',
+      onSelect: () => showWhatsNew(context),
+    ),
+    RqPaletteItem(
+      id: 'sidebar-search',
+      label: 'Search the sidebar',
+      icon: Icons.manage_search,
+      section: 'Appearance',
+      keywords: 'find filter requests history',
+      shortcut: keys('⌘F'),
+      onSelect: () => focusSidebarSearch(ref),
     ),
     RqPaletteItem(
       id: 'layout-response',

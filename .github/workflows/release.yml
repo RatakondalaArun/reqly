@@ -46,6 +46,10 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $version"
             exit 1
           fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]] && ! tool/changelog_notes.sh "$version" > /dev/null; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "flutter=$(jq -r .flutter .fvmrc)" >> "$GITHUB_OUTPUT"
 
@@ -231,6 +235,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            CHANGELOG.md
+            tool/changelog_notes.sh
+          sparse-checkout-cone-mode: false
+      - name: Release notes from CHANGELOG.md
+        run: tool/changelog_notes.sh "${{ needs.version.outputs.version }}" > release-notes.md
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -243,6 +255,7 @@ jobs:
         with:
           name: Reqly ${{ needs.version.outputs.version }}
           files: dist/*
+          body_path: release-notes.md
           generate_release_notes: true
           prerelease: ${{ contains(needs.version.outputs.version, '-') }}
           fail_on_unmatched_files: true

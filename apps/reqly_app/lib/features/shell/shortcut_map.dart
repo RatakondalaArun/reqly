@@ -24,6 +24,7 @@ List<RqShortcutGroup> shortcutGroups() => [
     RqShortcut('Switch environment', keys('⌘E')),
     RqShortcut('Manage environments', keys('⇧⌘E')),
     RqShortcut('Show or hide the sidebar', keys('⌘B')),
+    RqShortcut('Search the sidebar', keys('⌘F')),
     RqShortcut('Response on the right or at the bottom', keys('⇧⌘L')),
     const RqShortcut('Next / previous area of the window', 'F6 / Shift+F6'),
   ]),

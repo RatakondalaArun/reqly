@@ -288,14 +288,14 @@ final variableChainProvider = Provider.family<VariableScopeChain, String?>((ref,
       if (v.secret)
         if (store.peek(SecretStore.variableKey(v.id)) case final value?) v.id: value,
   };
-  VariableScope scope(ScopeKind kind, List<Variable> vars, String label) =>
-      VariableScope.fromVariables(kind, vars, label: label, secretValues: secretsOf(vars));
+  VariableScope scope(ScopeKind kind, List<Variable> vars, String label, String id) =>
+      VariableScope.fromVariables(kind, vars, label: label, id: id, secretValues: secretsOf(vars));
 
   final scopes = <VariableScope>[];
   final env = ref.watch(activeEnvironmentProvider);
   if (env != null) {
     final vars = ref.watch(environmentVariablesProvider(env.environment.id)).value ?? const [];
-    scopes.add(scope(ScopeKind.environment, vars, env.environment.name));
+    scopes.add(scope(ScopeKind.environment, vars, env.environment.name, env.environment.id));
   }
   final byFolder = ref.watch(folderVariablesProvider).value ?? const {};
   if (collectionId != null && byFolder.isNotEmpty) {
@@ -307,12 +307,12 @@ final variableChainProvider = Provider.family<VariableScopeChain, String?>((ref,
     while (id != null && seen.add(id)) {
       final folder = folders[id];
       if (folder == null) break;
-      if (byFolder[id] case final vars?) scopes.add(scope(ScopeKind.collection, vars, folder.name));
+      if (byFolder[id] case final vars?) scopes.add(scope(ScopeKind.collection, vars, folder.name, id));
       id = folder.parentId;
     }
   }
   final globals = ref.watch(globalVariablesProvider).value ?? const [];
-  if (globals.isNotEmpty) scopes.add(scope(ScopeKind.global, globals, 'Global'));
+  if (globals.isNotEmpty) scopes.add(scope(ScopeKind.global, globals, 'Global', ref.watch(projectIdProvider)));
   return VariableScopeChain(scopes);
 });
 

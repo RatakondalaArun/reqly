@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reqly_app/data/db/database.dart';
 import 'package:reqly_app/data/repositories/repositories.dart';
 import 'package:reqly_app/data/secrets/secret_store.dart';
+import 'package:reqly_app/features/settings/about.dart';
 import 'package:reqly_app/state/providers.dart';
 import 'package:reqly_app/state/tabs_controller.dart';
 import 'package:reqly_core/reqly_core.dart';
@@ -62,6 +63,7 @@ Future<ProviderContainer> testContainer(
       executorProvider.overrideWithValue(executor),
       tabsProvider.overrideWith(() => TabsController(restored)),
       if (secrets != null) secretStoreProvider.overrideWithValue(secrets),
+      updateNoteEnabledProvider.overrideWithValue(false),
       ...overrides,
     ],
   );

@@ -11,16 +11,20 @@ git push -u origin main
 ## A release
 
 1. Set `version:` in `apps/reqly_app/pubspec.yaml`, for example `0.2.0+2`. The part before `+` is the release
-   version.
-2. Commit, then tag and push:
+   version, the part after it the build number. Set the same two values in `apps/reqly_app/lib/app_version.dart`.
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [0.2.0] - <date>` and start a new empty Unreleased
+   section above it. Run `make changelog` to copy it into the app. `make check` fails if the versions or the
+   copy do not match, or the version has no section.
+3. Commit, then tag and push:
 
    ```sh
    git tag v0.2.0
    git push origin v0.2.0
    ```
 
-3. The workflow checks that the tag matches the pubspec version and builds on macOS, Windows and Linux. It then
-   publishes a GitHub release with notes generated from the commits. A version with a hyphen, such as
+4. The workflow checks that the tag matches the pubspec version and that `CHANGELOG.md` has a section for it,
+   and builds on macOS, Windows and Linux. It then publishes a GitHub release whose notes are that section
+   (`tool/changelog_notes.sh`), followed by the list of commits. A version with a hyphen, such as
    `0.2.0-beta.1`, is published as a pre-release.
 
 To try the packaging without publishing, open **Actions → Release → Run workflow**. The files appear as workflow

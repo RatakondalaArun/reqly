@@ -16,6 +16,9 @@ reference for markup, copy, colours and behaviour; open the canvas link to click
 | `History.dc.html` | History with method and status filters |
 | `UiKit.dc.html` | `reqly_ui` tokens and components |
 | `Layout.dc.html` | Resizable, hideable sidebar; response on the right or at the bottom |
+| `SidebarSearch.dc.html` | Sidebar search: field, highlighted matches, count line, empty state, history |
+| `VariableEdit.dc.html` | Variable card: edit in its scope, secrets, add an undefined variable |
+| `Changelog.dc.html` | Settings › About, What's new with a version picker, update toast, status bar version |
 
 ## Logo
 

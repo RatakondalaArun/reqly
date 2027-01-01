@@ -58,6 +58,8 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
     bool isKnown(String name) => chain.lookup(name) != null || spec.variables.any((v) => v.enabled && v.key == name);
     List<RqVariableOption> options() => variableOptions(chain, spec.variables);
     final varCount = spec.variables.where((v) => v.key.trim().isNotEmpty).length;
+    Widget? describe(String name, RqVariableCardContext card) =>
+        variableCard(ref, name, chain, card, tabId: tab.id, local: spec.variables);
 
     // Derived from the URL, so requests saved before path variables existed
     // still show their rows.
@@ -65,160 +67,158 @@ class _RequestEditorState extends ConsumerState<RequestEditor> {
     final paramCount = spec.params.where((p) => p.enabled && !p.isBlank).length + pathParams.length;
     final headerCount = spec.headers.where((h) => h.enabled && h.key.isNotEmpty).length;
 
-    return Container(
-      color: c.panel,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _UrlBar(
-            tab: tab,
-            isKnown: isKnown,
-            options: options,
-            describe: (name) => variableCard(name, chain, spec.variables),
-          ),
-          if (!tab.isQuick)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(RqSpace.l, 0, RqSpace.l, RqSpace.m),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: RqTagInput(
-                  tags: spec.tags,
-                  suggestions: ref.watch(tagCountsProvider).value ?? const [],
-                  normalize: TagRules.normalize,
-                  onChanged: (tags) => WorkspaceActions.setTags(ref, tab.savedRequestId!, tags),
+    return RqVariableCards(
+      describe: describe,
+      child: Container(
+        color: c.panel,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _UrlBar(tab: tab, isKnown: isKnown, options: options, describe: describe),
+            if (!tab.isQuick)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(RqSpace.l, 0, RqSpace.l, RqSpace.m),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: RqTagInput(
+                    tags: spec.tags,
+                    suggestions: ref.watch(tagCountsProvider).value ?? const [],
+                    normalize: TagRules.normalize,
+                    onChanged: (tags) => WorkspaceActions.setTags(ref, tab.savedRequestId!, tags),
+                  ),
                 ),
               ),
+            if (spec.settings.verifyTls == false)
+              RqBanner(
+                icon: Icons.lock_open,
+                message:
+                    'TLS certificate checks are off for this request. Anyone on the network path could read or change it.',
+                action: RqButton(
+                  label: 'Turn on',
+                  size: RqButtonSize.compact,
+                  variant: RqButtonVariant.ghost,
+                  onPressed: () => update((s) => s.copyWith(settings: s.settings.copyWith(verifyTls: true))),
+                ),
+              ),
+            RqUnderlineTabs<RequestSection>(
+              tabs: [
+                RqSegment(RequestSection.params, 'Params', badge: paramCount > 0 ? '$paramCount' : null),
+                RqSegment(RequestSection.headers, 'Headers', badge: headerCount > 0 ? '$headerCount' : null),
+                RqSegment(RequestSection.body, 'Body', badge: spec.body is NoBody ? null : spec.body.type),
+                RqSegment(
+                  RequestSection.auth,
+                  'Auth',
+                  badge: spec.auth is InheritAuth || spec.auth is NoAuth ? null : spec.auth.type,
+                ),
+                RqSegment(RequestSection.vars, 'Vars', badge: varCount > 0 ? '$varCount' : null),
+                RqSegment(
+                  RequestSection.extract,
+                  'Extract',
+                  badge: spec.extractors.isEmpty ? null : '${spec.extractors.length}',
+                ),
+                const RqSegment(RequestSection.settings, 'Settings'),
+              ],
+              value: _section,
+              onChanged: (s) => setState(() => _section = s),
             ),
-          if (spec.settings.verifyTls == false)
-            RqBanner(
-              icon: Icons.lock_open,
-              message:
-                  'TLS certificate checks are off for this request. Anyone on the network path could read or change it.',
-              action: RqButton(
-                label: 'Turn on',
-                size: RqButtonSize.compact,
-                variant: RqButtonVariant.ghost,
-                onPressed: () => update((s) => s.copyWith(settings: s.settings.copyWith(verifyTls: true))),
-              ),
-            ),
-          RqUnderlineTabs<RequestSection>(
-            tabs: [
-              RqSegment(RequestSection.params, 'Params', badge: paramCount > 0 ? '$paramCount' : null),
-              RqSegment(RequestSection.headers, 'Headers', badge: headerCount > 0 ? '$headerCount' : null),
-              RqSegment(RequestSection.body, 'Body', badge: spec.body is NoBody ? null : spec.body.type),
-              RqSegment(
-                RequestSection.auth,
-                'Auth',
-                badge: spec.auth is InheritAuth || spec.auth is NoAuth ? null : spec.auth.type,
-              ),
-              RqSegment(RequestSection.vars, 'Vars', badge: varCount > 0 ? '$varCount' : null),
-              RqSegment(
-                RequestSection.extract,
-                'Extract',
-                badge: spec.extractors.isEmpty ? null : '${spec.extractors.length}',
-              ),
-              const RqSegment(RequestSection.settings, 'Settings'),
-            ],
-            value: _section,
-            onChanged: (s) => setState(() => _section = s),
-          ),
-          Expanded(
-            child: switch (_section) {
-              RequestSection.params => _scroll(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const RqSectionLabel('Query parameters'),
-                    const SizedBox(height: RqSpace.s),
-                    RqKeyValueEditor(
-                      rows: toRows(spec.params),
-                      newId: newId,
-                      isKnownVariable: isKnown,
-                      variableOptions: options,
-                      onChanged: (rows) => update((s) {
-                        final params = fromRows(rows);
-                        return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
-                      }),
-                    ),
-                    if (pathParams.isNotEmpty) ...[
-                      const SizedBox(height: RqSpace.xl),
-                      const RqSectionLabel('Path variables'),
+            Expanded(
+              child: switch (_section) {
+                RequestSection.params => _scroll(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const RqSectionLabel('Query parameters'),
                       const SizedBox(height: RqSpace.s),
                       RqKeyValueEditor(
-                        rows: toRows(pathParams),
+                        rows: toRows(spec.params),
                         newId: newId,
-                        keyHint: 'Variable',
                         isKnownVariable: isKnown,
                         variableOptions: options,
-                        fixedKeys: true,
-                        onChanged: (rows) => update((s) => s.copyWith(pathParams: fromRows(rows))),
+                        onChanged: (rows) => update((s) {
+                          final params = fromRows(rows);
+                          return s.copyWith(params: params, url: UrlQuery.urlForParams(s.url, params));
+                        }),
+                      ),
+                      if (pathParams.isNotEmpty) ...[
+                        const SizedBox(height: RqSpace.xl),
+                        const RqSectionLabel('Path variables'),
+                        const SizedBox(height: RqSpace.s),
+                        RqKeyValueEditor(
+                          rows: toRows(pathParams),
+                          newId: newId,
+                          keyHint: 'Variable',
+                          isKnownVariable: isKnown,
+                          variableOptions: options,
+                          fixedKeys: true,
+                          onChanged: (rows) => update((s) => s.copyWith(pathParams: fromRows(rows))),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                RequestSection.headers => _scroll(
+                  RqKeyValueEditor(
+                    rows: toRows(spec.headers),
+                    newId: newId,
+                    keyHint: 'Header',
+                    isKnownVariable: isKnown,
+                    variableOptions: options,
+                    onChanged: (rows) => update((s) => s.copyWith(headers: fromRows(rows))),
+                  ),
+                ),
+                RequestSection.body => _BodyEditor(
+                  spec: spec,
+                  isKnown: isKnown,
+                  onChanged: (b) => update((s) => s.copyWith(body: b)),
+                ),
+                RequestSection.auth => _scroll(
+                  AuthEditor(
+                    auth: spec.auth,
+                    onChanged: (a) => update((s) => s.copyWith(auth: a)),
+                    inheritNote: _InheritedAuthNote(collectionId: spec.collectionId),
+                  ),
+                ),
+                RequestSection.vars => _scroll(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      VariablesEditor(
+                        variables: spec.variables,
+                        options: () => variableOptions(chain),
+                        onChanged: (v) => update((s) => s.copyWith(variables: v)),
+                      ),
+                      const SizedBox(height: RqSpace.m),
+                      Text(
+                        'Request variables win over environment, folder and global ones.',
+                        style: RqText.of(context).caption,
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              RequestSection.headers => _scroll(
-                RqKeyValueEditor(
-                  rows: toRows(spec.headers),
-                  newId: newId,
-                  keyHint: 'Header',
-                  isKnownVariable: isKnown,
-                  variableOptions: options,
-                  onChanged: (rows) => update((s) => s.copyWith(headers: fromRows(rows))),
+                RequestSection.extract => _scroll(
+                  ExtractEditor(
+                    rules: spec.extractors,
+                    onChanged: (rules) => update((s) => s.copyWith(extractors: rules)),
+                  ),
                 ),
-              ),
-              RequestSection.body => _BodyEditor(
-                spec: spec,
-                isKnown: isKnown,
-                onChanged: (b) => update((s) => s.copyWith(body: b)),
-              ),
-              RequestSection.auth => _scroll(
-                AuthEditor(
-                  auth: spec.auth,
-                  onChanged: (a) => update((s) => s.copyWith(auth: a)),
-                  inheritNote: _InheritedAuthNote(collectionId: spec.collectionId),
+                RequestSection.settings => _scroll(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SettingsEditor(
+                        settings: spec.settings,
+                        defaults: ref.watch(defaultSettingsProvider),
+                        onChanged: (v) => update((s) => s.copyWith(settings: v)),
+                      ),
+                      if (spec.extras[postmanEventsKey] case final List<Object?> events when events.isNotEmpty)
+                        ImportedScripts(events: events),
+                    ],
+                  ),
                 ),
-              ),
-              RequestSection.vars => _scroll(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    VariablesEditor(
-                      variables: spec.variables,
-                      options: () => variableOptions(chain),
-                      onChanged: (v) => update((s) => s.copyWith(variables: v)),
-                    ),
-                    const SizedBox(height: RqSpace.m),
-                    Text(
-                      'Request variables win over environment, folder and global ones.',
-                      style: RqText.of(context).caption,
-                    ),
-                  ],
-                ),
-              ),
-              RequestSection.extract => _scroll(
-                ExtractEditor(
-                  rules: spec.extractors,
-                  onChanged: (rules) => update((s) => s.copyWith(extractors: rules)),
-                ),
-              ),
-              RequestSection.settings => _scroll(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SettingsEditor(
-                      settings: spec.settings,
-                      defaults: ref.watch(defaultSettingsProvider),
-                      onChanged: (v) => update((s) => s.copyWith(settings: v)),
-                    ),
-                    if (spec.extras[postmanEventsKey] case final List<Object?> events when events.isNotEmpty)
-                      ImportedScripts(events: events),
-                  ],
-                ),
-              ),
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -232,7 +232,7 @@ class _UrlBar extends ConsumerStatefulWidget {
   final RequestTab tab;
   final bool Function(String) isKnown;
   final List<RqVariableOption> Function() options;
-  final Widget? Function(String name) describe;
+  final RqVariableDescriber describe;
 
   @override
   ConsumerState<_UrlBar> createState() => _UrlBarState();
@@ -579,20 +579,23 @@ class _BodyEditorState extends State<_BodyEditor> {
                     ? 'Pick a body type above.'
                     : '${widget.spec.method.label} requests usually have no body.',
               ),
-              _BodyKind.json || _BodyKind.text || _BodyKind.xml => RqTextField(
+              _BodyKind.json || _BodyKind.text || _BodyKind.xml => RqVariableHover(
                 controller: _text,
-                mono: true,
-                maxLines: null,
-                hint: kind == _BodyKind.json ? '{ "key": "value" }' : null,
-                semanticLabel: 'Request body',
-                onChanged: (v) {
-                  if (_jsonError != null) setState(() => _jsonError = null);
-                  widget.onChanged(switch (kind) {
-                    _BodyKind.json => JsonBody(v),
-                    _BodyKind.xml => XmlBody(v),
-                    _ => TextBody(v, contentType: body is TextBody ? body.contentType : null),
-                  });
-                },
+                child: RqTextField(
+                  controller: _text,
+                  mono: true,
+                  maxLines: null,
+                  hint: kind == _BodyKind.json ? '{ "key": "value" }' : null,
+                  semanticLabel: 'Request body',
+                  onChanged: (v) {
+                    if (_jsonError != null) setState(() => _jsonError = null);
+                    widget.onChanged(switch (kind) {
+                      _BodyKind.json => JsonBody(v),
+                      _BodyKind.xml => XmlBody(v),
+                      _ => TextBody(v, contentType: body is TextBody ? body.contentType : null),
+                    });
+                  },
+                ),
               ),
               _BodyKind.form => SingleChildScrollView(
                 child: RqKeyValueEditor(

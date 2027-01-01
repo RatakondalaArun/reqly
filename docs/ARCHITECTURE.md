@@ -90,6 +90,8 @@ lib/
                        holds them; all on quit; files over a day old at launch
   platform/bench.dart  REQLY_BENCH=1 mode for tool/bench.dart: own database, memory secrets, prints timings
   data/settings/       AppPrefs: request defaults, proxy, global shortcut; stored as JSON under `prefs`
+  data/changelog.dart  parses the bundled CHANGELOG.md (assets/) into RqChangelogRelease values
+  app_version.dart     appVersion and appBuild, kept equal to pubspec.yaml by a test
   data/repositories/   Settings, Project, Workspace (folders, requests, order, duplicate, move, tags), History, Tabs,
                        Environment (environments, variables of every scope, folder auth), Transfer (import a
                        Bundle in one transaction; build bundles for export)
@@ -101,14 +103,18 @@ lib/
     request/           URL bar (cURL paste, autocomplete, hover), tag row, params/headers/body/auth/vars/settings
                        editors, save dialog
     environments/      title bar switcher, Environments screen, keychain banner
-    variables/         variables editor (table and bulk), folder settings dialog, autocomplete and hover helpers
+    variables/         variables editor (table and bulk), folder settings dialog, autocomplete and hover helpers;
+                       VariableActions writes a value edited in a variable card to its scope (secrets to the
+                       keychain), and lists where an undefined one can be added
     response/          status, timing, size, body (pretty/raw, wrap), headers, cookies, timeline
     sidebar/           project switcher and manage dialog; collections tree (menus, inline rename, drag and
-                       drop, ⌥↑/⌥↓, tag filter); history list
+                       drop, ⌥↑/⌥↓, tag filter); history list; search (sidebar_search.dart: query, word
+                       matching, focus nodes shared with ⌘F)
     workspace/         actions shared by tree, menus and palette; folder picker; Move dialog
     import_export/     Import dialog (cURL and File tabs, preview, report, target project), Export dialog
     palette/           command palette: search index over every project, favourites, open tabs, history, commands
-    settings/          theme, request defaults, TLS, proxy, global shortcut, shortcut sheet
+    settings/          theme, request defaults, TLS, proxy, global shortcut, shortcut sheet; About (version,
+                       changelog, What's new dialog, one-time update toast)
     chaining/          Extract tab; ExtractionService writes results through EnvironmentRepository (secrets to the
                        keychain) and undoes them; the toast
     codegen/           Generate code dialog; Copy as cURL uses the same generator

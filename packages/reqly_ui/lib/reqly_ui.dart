@@ -7,6 +7,7 @@ export 'src/tokens/rq_colors.dart';
 export 'src/tokens/rq_tokens.dart';
 export 'src/widgets/rq_badges.dart';
 export 'src/widgets/rq_button.dart';
+export 'src/widgets/rq_changelog.dart';
 export 'src/widgets/rq_code_view.dart';
 export 'src/widgets/rq_command_palette.dart';
 export 'src/widgets/rq_diff_view.dart';

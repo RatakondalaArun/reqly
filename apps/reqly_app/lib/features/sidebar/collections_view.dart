@@ -17,6 +17,7 @@ import '../shell/shortcut_map.dart';
 import '../variables/folder_settings_dialog.dart';
 import '../workspace/workspace_actions.dart';
 import 'project_switcher.dart';
+import 'sidebar_search.dart';
 
 /// One visible row of the tree.
 sealed class _Entry {
@@ -69,10 +70,24 @@ class CollectionsView extends ConsumerStatefulWidget {
 
 class _CollectionsViewState extends ConsumerState<CollectionsView> {
   final Set<String> _collapsed = {};
-  late final _focus = FocusNode(debugLabel: 'tree')..addListener(_onFocus);
+  FocusNode get _focus => collectionsTreeFocusNode;
+
+  /// The rows shown in the last build, for picking one when the tree gets
+  /// focus from the search field.
+  List<_Entry> _entries = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
 
   void _onFocus() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_focus.hasFocus && _entries.isNotEmpty && !_entries.any((e) => e.key == _selected)) {
+      _selected = (_entries.whereType<_RequestEntry>().firstOrNull ?? _entries.first).key;
+    }
+    setState(() {});
   }
 
   String? _selected;
@@ -86,34 +101,53 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
 
   @override
   void dispose() {
-    _focus.dispose();
+    _focus.removeListener(_onFocus);
     _expandTimer?.cancel();
     super.dispose();
   }
 
   // ---- tree helpers ----
 
-  List<_Entry> _flatten(WorkspaceTree tree, Map<String, List<String>> tags, Set<String> filter) {
+  /// The visible rows. A tag [filter] keeps requests with any of its tags. A
+  /// search keeps requests whose name, method or URL holds every word, and
+  /// every request in a folder whose name holds them all. While either is on,
+  /// folders with a match are open and the others are hidden.
+  List<_Entry> _flatten(WorkspaceTree tree, Map<String, List<String>> tags, Set<String> filter, List<String> words) {
     final out = <_Entry>[];
-    bool matches(Request r) => filter.isEmpty || (tags[r.id] ?? const []).any(filter.contains);
-    bool hasMatch(FolderNode n) => n.requests.any(matches) || n.folders.any(hasMatch);
+    final narrowing = filter.isNotEmpty || words.isNotEmpty;
+    bool tagged(Request r) => filter.isEmpty || (tags[r.id] ?? const []).any(filter.contains);
+    bool matches(Request r, bool folderHit) =>
+        tagged(r) && (folderHit || matchesWords(words, [r.name, r.method, r.url]));
+    bool folderHit(FolderNode n) => words.isNotEmpty && matchesWords(words, [n.collection.name]);
+    bool hasMatch(FolderNode n, bool inHit) {
+      final hit = inHit || folderHit(n);
+      return n.requests.any((r) => matches(r, hit)) || n.folders.any((f) => hasMatch(f, hit));
+    }
 
-    void walk(List<FolderNode> folders, List<Request> requests, int depth, String? parent) {
+    void walk(List<FolderNode> folders, List<Request> requests, int depth, String? parent, bool inHit) {
       for (final f in folders) {
-        if (filter.isNotEmpty && !hasMatch(f)) continue;
+        final hit = inHit || folderHit(f);
+        if (narrowing && !hasMatch(f, inHit)) continue;
         out.add(_FolderEntry(f, depth, parent));
-        // While filtering, every folder with a match is open.
-        if (filter.isNotEmpty || !_collapsed.contains(f.collection.id)) {
-          walk(f.folders, f.requests, depth + 1, f.collection.id);
+        if (narrowing || !_collapsed.contains(f.collection.id)) {
+          walk(f.folders, f.requests, depth + 1, f.collection.id, hit);
         }
       }
       for (final r in requests) {
-        if (matches(r)) out.add(_RequestEntry(r, depth, parent));
+        if (matches(r, inHit)) out.add(_RequestEntry(r, depth, parent));
       }
     }
 
-    walk(tree.folders, tree.rootRequests, 0, null);
+    walk(tree.folders, tree.rootRequests, 0, null, false);
     return out;
+  }
+
+  static String _summary(List<_Entry> entries) {
+    final requests = entries.whereType<_RequestEntry>().toList();
+    final folders = {for (final r in requests) r.parentId}..remove(null);
+    final n = requests.length;
+    return '$n request${n == 1 ? '' : 's'}'
+        '${folders.isEmpty ? '' : ' in ${folders.length} folder${folders.length == 1 ? '' : 's'}'}';
   }
 
   static FolderNode? _findFolder(List<FolderNode> nodes, String id) {
@@ -446,6 +480,9 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
     final tree = ref.watch(workspaceTreeProvider);
     final tags = ref.watch(requestTagsProvider).value ?? const {};
     final filter = ref.watch(tagFilterProvider);
+    final words = searchWords(ref.watch(sidebarQueryProvider));
+    final searching = words.isNotEmpty;
+    final narrowing = filter.isNotEmpty || searching;
     final active = ref.watch(activeTabProvider);
     final favouritesOpen = ref.watch(favouritesOpenProvider);
     final reveal = ref.watch(revealFolderProvider);
@@ -510,7 +547,7 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
         child: Text('Could not load: $e', style: t.caption),
       ),
       data: (tree) {
-        final entries = _flatten(tree, tags, filter);
+        final entries = _entries = _flatten(tree, tags, filter, words);
         // "3 of 5" among the rows that share a parent, for screen readers.
         // Only worked out when something reads the semantics tree.
         final reader = SemanticsBinding.instance.semanticsEnabled || MediaQuery.accessibleNavigationOf(context);
@@ -534,11 +571,12 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
             _FolderEntry(:final node) => RqTreeRow(
               label: node.collection.name,
               semanticLabel: reader ? '${node.collection.name}, folder, ${where(e)}' : null,
-              icon: _collapsed.contains(node.collection.id) && filter.isEmpty
+              icon: _collapsed.contains(node.collection.id) && !narrowing
                   ? Icons.folder_outlined
                   : Icons.folder_open_outlined,
               depth: e.depth,
-              expanded: filter.isNotEmpty || !_collapsed.contains(node.collection.id),
+              expanded: narrowing || !_collapsed.contains(node.collection.id),
+              highlight: words,
               selected: _selected == e.key,
               focused: _focus.hasFocus && _selected == e.key,
               editing: _editing == e.key,
@@ -564,6 +602,9 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
                   : null,
               depth: e.depth,
               tags: tags[row.id] ?? const [],
+              highlight: words,
+              // The URL, when it matched and the name did not.
+              detail: searching && !mentionsAny(words, row.name) && mentionsAny(words, row.url) ? row.url : null,
               starred: row.favorite,
               selected: _selected == e.key || (_selected == null && active?.savedRequestId == row.id),
               focused: _focus.hasFocus && _selected == e.key,
@@ -617,15 +658,25 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
                       message: keys('Send a quick request, then press ⌘S to keep it here.'),
                     )
                   : RqEmptyState(
-                      title: 'No matching requests',
-                      message: filter.isEmpty ? 'This project is empty.' : 'No request has these tags.',
+                      title: searching ? 'No request matches “${words.join(' ')}”' : 'No matching requests',
+                      message: searching
+                          ? 'Request names, methods and URLs, and folder names, are searched in this project.'
+                          : (filter.isEmpty ? 'This project is empty.' : 'No request has these tags.'),
+                      actions: [
+                        if (searching)
+                          RqButton(
+                            label: 'Clear search',
+                            size: RqButtonSize.compact,
+                            onPressed: ref.read(sidebarQueryProvider.notifier).clear,
+                          ),
+                      ],
                     ))
             : Focus(
                 focusNode: _focus,
                 onKeyEvent: (_, event) => _onKey(tree, entries, event),
                 child: _lazyList(
                   [
-                    if (filter.isEmpty && tree.allRequests.any((r) => r.favorite)) ...[
+                    if (!narrowing && tree.allRequests.any((r) => r.favorite)) ...[
                       Semantics(
                         button: true,
                         expanded: favouritesOpen,
@@ -670,7 +721,7 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
                   entries,
                   rowFor,
                   [
-                    if (filter.isNotEmpty && shown < total)
+                    if (filter.isNotEmpty && !searching && shown < total)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(RqSpace.l, RqSpace.s, RqSpace.l, 0),
                         child: Text(
@@ -686,6 +737,14 @@ class _CollectionsViewState extends ConsumerState<CollectionsView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
+            if (searching && entries.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(RqSpace.l, 0, RqSpace.l, RqSpace.xs),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_summary(entries), style: t.caption.copyWith(fontSize: 11.5, color: c.muted)),
+                ),
+              ),
             if (filter.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(RqSpace.m, 0, RqSpace.m, RqSpace.s),
